@@ -172,7 +172,7 @@ Worker、CLI、MCPそれぞれの設定先は[環境変数の一覧](docs/deploy
 
 [導入手順](docs/deploy.ja.md)に沿って、ストレージとキューの作成、DNS、Secrets、デプロイ、catch-allの設定を行ってください。
 アドレスごとのルーティング設定は不要です。
-agentpostが発行した有効なアドレスだけでメールを受け入れます。
+既定では、未発行のアドレスに初めてメールが届くとそのアドレス専用の受信箱を自動作成します（`AGENTPOST_UNKNOWN_ADDRESS_MODE`で共有のcatch-all受信箱または拒否に切り替え可能）。無効化した受信箱宛のメールは拒否します。
 
 導入後は`AGENTPOST_API_URL`をWorkerのHTTPS URLに変更すると、同じCLIとMCPを使えます。
 ローカルの`.dev.vars`に`AGENTPOST_CF_ACCOUNT_ID`と`AGENTPOST_CF_EMAIL_API_TOKEN`を設定した場合も、実際の送信APIを呼びます。

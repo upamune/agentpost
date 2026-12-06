@@ -1,8 +1,8 @@
 import PostalMime from "postal-mime";
-import { catchallAdmission } from "./catchall";
 import { forwardingAdmission, indexForwarding } from "./forwarding-store";
 import { forwardingMetadata } from "./forwarding-policy";
 import { forwardReceived } from "./forwarding";
+import { unknownRecipientAdmission } from "./unknown-recipient";
 import { stringifyBoundedJson } from "./bounded-json";
 import { MAX_MAIL_BYTES, readBounded, sha256 } from "./common";
 import { readStoredMime } from "./mail-storage";
@@ -28,14 +28,15 @@ export async function enqueue(env: Env, kind: "inbound" | "outbound", id: string
 }
 
 export async function receive(message: ForwardableEmailMessage, env: Env): Promise<void> {
-  const inbox =
-    (await forwardingAdmission(env, message.to)) ?? (await catchallAdmission(env, message.to));
-  if (!inbox) {
-    message.setReject("Unknown or disabled recipient");
-    return;
-  }
+  // Check size first so oversized mail never creates an inbox for an unknown recipient.
   if (message.rawSize > MAX_MAIL_BYTES) {
     message.setReject("Message exceeds 10 MiB limit");
+    return;
+  }
+  const inbox =
+    (await forwardingAdmission(env, message.to)) ?? (await unknownRecipientAdmission(env, message));
+  if (!inbox) {
+    message.setReject("Unknown or disabled recipient");
     return;
   }
   const raw = await readBounded(message.raw, MAX_MAIL_BYTES);

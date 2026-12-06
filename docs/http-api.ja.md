@@ -37,8 +37,6 @@ APIは選択した[認証方式](authentication.ja.md)を使います。トー�
 | POST   | `/v1/events/poll`                                            | イベントの取得                                            |
 | GET    | `/v1/domain/check`                                           | ドメインの送信DNS・Cloudflare設定診断（管理者）           |
 | GET    | `/v1/health`                                                 | ストレージ疎通、滞留、要確認件数（管理者）                |
-| GET    | `/v1/catchall`                                               | catch-all受信箱の状態（管理者）                           |
-| POST   | `/v1/catchall`                                               | catch-all受信箱を冪等に作成（管理者）                     |
 
 一覧の`limit`は1〜100、既定値は25です。
 受信一覧の続きは応答の`next_cursor`、受信箱と送信要求の一覧の続きは`next_offset`を使って取得します。
@@ -122,22 +120,27 @@ CLI・stdio MCPの成功JSON応答は64 MiBまでです。大きなoutbox一覧�
 
 管理者専用の全体設定、受信箱ごとの継承・個別・off設定、履歴、調査記録は[転送API](forwarding.ja.md#http-apiとmcp)を参照してください。通常の認証・JSON Content-Type・サイズ・Origin・レート制限も適用します。
 
-## catch-all受信箱
+## 未発行アドレス宛のメール
 
-Email Routingはドメイン宛の全宛先をWorkerへ渡します。catch-all受信箱がない場合、受信箱レコードのない宛先にはSMTP拒否を返すため、受信箱を作る前にそのアドレスへ届いたメールは失われます。管理者は、そのようなメールを保持する隔離用の受信箱を1つ作成できます。
+Email Routingはドメイン宛の全宛先をWorkerへ渡します。有効な受信箱は常に自分宛のメールを受信し、無効化された受信箱は常に拒否し（`Unknown or disabled recipient`）、再作成もしません。`AGENTPOST_EMAIL_DOMAIN`上で**受信箱レコードのない**アドレス宛のメールは、Worker変数`AGENTPOST_UNKNOWN_ADDRESS_MODE`で扱いを決めます。
 
-```sh
-curl -X POST "$AGENTPOST_API_URL/v1/catchall" \
-  -H "Authorization: Bearer $AGENTPOST_API_TOKEN"
-```
+| モード                  | 動作                                                                             |
+| ----------------------- | -------------------------------------------------------------------------------- |
+| `auto_create`（既定値） | そのアドレスの受信箱を作成し、そこに保存する                                     |
+| `catch_all`             | 共有の`_catchall@<AGENTPOST_EMAIL_DOMAIN>`受信箱に保存する。初回利用時に作成する |
+| `ignore`                | SMTPで拒否し（`Unknown or disabled recipient`）、何も保存しない                  |
 
-初回の呼び出しは`_catchall@<AGENTPOST_EMAIL_DOMAIN>`を作成し（local partは任意のWorker変数`AGENTPOST_CATCHALL_LOCAL_PART`で変更でき、規則は`local_part`と同じ）、D1の`maintenance`キー`catchall_inbox_id`に記録し、転送を`off`に設定して、201と`{"configured":true,"created":true,"inbox":{...},"forwarding":{"mode":"off"}}`を返します。トークン認証の場合は受信箱の`token`も一度だけ返すため、非公開で保存してください。2回目以降は同じ受信箱を200で返し、トークンは返しません。転送設定が変更されていれば`off`に戻します。同じアドレスを別の受信箱が使っている場合は409を返して何も変更しません。local partの設定が不正な場合は503です。`GET /v1/catchall`は何も作成せず、`{"configured":false}`または同じ状態を返します。どちらも管理者権限が必要です。
+それ以外の値は設定エラーです。未発行アドレス宛のメールはメールハンドラーで失敗し、保存されません。どのモードでも、他のドメイン宛は拒否し、10 MiBを超えるメールは受信箱を作成する前に拒否します（`Message exceeds 10 MiB limit`）。
 
-SMTPの宛先ごとの受け入れ順序:
+どちらのモードで作成された受信箱も次のとおりです。
 
-1. そのアドレスの有効な受信箱があれば、従来どおりその受信箱に保存します。
-2. 無効化された受信箱はレコードが残るため、従来どおり拒否します（`Unknown or disabled recipient`）。
-3. `AGENTPOST_EMAIL_DOMAIN`上で受信箱レコードのないアドレスは、catch-all受信箱が作成済みかつ有効ならそこに保存します。そうでなければ従来どおり拒否します。他のドメインは対象外です。
-4. 10 MiBの上限は受け入れ判定の後に、catch-all宛にも適用します。
+- アドレスは小文字化したもの、`label`はlocal part、`notes`は固定の説明文、所有者なし（管理者のみ参照可）です。
+- 転送モードは`off`で作成します。管理者がその受信箱の転送設定を変えない限り、未発行アドレス宛のメールは転送しません。
+- 受信箱の詳細と一覧で`"auto_created":{"first_received_at":<ミリ秒>,"first_message_id":"<最初のメールのMessage-IDヘッダ。なければnull>"}`として出自を示します。明示的に作成した受信箱は`"auto_created":null`です。
+- 受信箱トークンは返しません。管理者トークンで操作するか、`POST /v1/inboxes/{inbox}/token`でトークンを再発行してください。
 
-catch-all宛のメールも通常の原文優先の保存処理を通ります。元の宛先はR2メタデータとD1のメッセージの`envelope_to`に残り、メッセージの識別にもその宛先を含めるため、複数の未知アドレス宛の同一MIMEは宛先ごとに1件ずつ保持します。catch-all受信箱のIDを使い、通常の受信箱APIやCLI・MCPで読めます。未知アドレス宛のメールは転送しません。全体転送や受信箱の個別設定があっても、転送判断は常に`skipped`です。`PATCH /v1/inboxes/{inbox}`でcatch-all受信箱を無効化すると拒否に戻ります。保持期間と自動削除は未実装のため、隔離したメールは手動で確認・整理してください。
+アドレスは一意なため、同時に初回メールが届いても受信箱は1つだけ作られ、すべてのメールがそこに保存されます。
+
+`auto_create`では、local partが`local_part`と同じ規則に従う必要があります。従わない宛先は拒否します。スパムや打ち間違いの宛先でも受信箱が作られます。自動作成にレート制限はないため、不要な受信箱は手動で確認して無効化してください。
+
+`catch_all`では元の宛先をR2メタデータとD1のメッセージの`envelope_to`に残し、メッセージの識別にもその宛先を含めるため、複数の未知アドレス宛の同一MIMEは宛先ごとに1件ずつ保持します。受け入れたメールは転送しません。catch-all受信箱に個別設定があっても、転送判断は常に`skipped`です。`PATCH /v1/inboxes/{inbox}`でcatch-all受信箱を無効化すると、未発行アドレス宛のメールは拒否になります。OAuthエージェントが`_catchall`という受信箱を所有している場合、未発行アドレス宛のメールはそこに保存せず拒否します。保持期間と自動削除は未実装のため、catch-all受信箱は手動で確認・整理してください。

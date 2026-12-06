@@ -3,10 +3,19 @@ import { inboxMetadataSchema, inboxUrlsSchema } from "./inbox-schema";
 import type { Env, Inbox } from "./types";
 import type { Principal } from "./auth";
 
-const publicInboxColumns = "id, address, label, notes, urls_json, active, created_at";
+const publicInboxColumns =
+  "id, address, label, notes, urls_json, active, created_at, auto_created_at, auto_created_message_id";
 type PublicInboxRow = Pick<
   Inbox,
-  "id" | "address" | "label" | "notes" | "urls_json" | "active" | "created_at"
+  | "id"
+  | "address"
+  | "label"
+  | "notes"
+  | "urls_json"
+  | "active"
+  | "created_at"
+  | "auto_created_at"
+  | "auto_created_message_id"
 >;
 
 export function inboxCreationMetadata({
@@ -28,6 +37,11 @@ export function publicInbox(row: PublicInboxRow) {
     urls: inboxUrlsSchema.parse(JSON.parse(row.urls_json)),
     active: row.active,
     created_at: row.created_at,
+    // Present only for inboxes created by the first inbound mail to an unissued address.
+    auto_created:
+      row.auto_created_at == null
+        ? null
+        : { first_received_at: row.auto_created_at, first_message_id: row.auto_created_message_id },
   };
 }
 
