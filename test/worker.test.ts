@@ -381,10 +381,10 @@ describe("durable inbound processing", () => {
     expect(new Set(seen).size).toBe(3);
   });
 
-  test("rejects unissued addresses without storing arbitrary mail in ignore mode", async () => {
+  test("accepts and discards unissued addresses without storing mail in ignore mode", async () => {
     const incoming = email("unissued@example.com", mime);
     await receive(incoming.input, { ...bindings, AGENTPOST_UNKNOWN_ADDRESS_MODE: "ignore" });
-    expect(incoming.rejected).toEqual(["Unknown or disabled recipient"]);
+    expect(incoming.rejected).toEqual([]);
     expect((await bindings.MAIL.list()).objects).toHaveLength(0);
   });
 

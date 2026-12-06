@@ -126,7 +126,7 @@ The commands above cover initial provisioning and configuration changes. For an 
 
 Set the domain's Email Routing catch-all destination to **Worker `agentpost`**. Do not point it at an ordinary forwarding address.
 
-Per-address routing rules are unnecessary. Active inboxes receive mail and disabled inboxes reject it; admissions already in progress when an inbox is disabled can finish retaining mail. Mail to an address that has no inbox follows `AGENTPOST_UNKNOWN_ADDRESS_MODE`: by default it creates a dedicated inbox; `catch_all` collects it in `_catchall@`, and `ignore` rejects it. See [unknown recipients](http-api.md#unknown-recipients).
+Per-address routing rules are unnecessary. Active inboxes receive mail and disabled inboxes reject it; admissions already in progress when an inbox is disabled can finish retaining mail. Mail to an address that has no inbox follows `AGENTPOST_UNKNOWN_ADDRESS_MODE`: by default it creates a dedicated inbox; `catch_all` collects it in `_catchall@`, and `ignore` accepts and silently discards it. See [unknown recipients](http-api.md#unknown-recipients).
 
 Official reference: [routing addresses](https://developers.cloudflare.com/email-service/configuration/email-routing-addresses/).
 

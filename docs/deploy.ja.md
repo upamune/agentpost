@@ -130,7 +130,7 @@ mise exec -- bun run deploy
 
 Email Routingの対象ドメインで、catch-allの宛先を**Worker `agentpost`**にする。通常の転送先メールアドレスに向けない。
 
-メールアドレスごとのRouting ruleは不要。有効な受信箱は受信し、無効化された受信箱は拒否する。無効化より前に受け入れた受信処理は、後から原文保存を完了できる。受信箱のないアドレス宛のメールは`AGENTPOST_UNKNOWN_ADDRESS_MODE`に従う。既定では専用の受信箱を作成し、`catch_all`では`_catchall@`に集め、`ignore`では拒否する。詳細は[未発行アドレス宛のメール](http-api.ja.md#未発行アドレス宛のメール)を参照。
+メールアドレスごとのRouting ruleは不要。有効な受信箱は受信し、無効化された受信箱は拒否する。無効化より前に受け入れた受信処理は、後から原文保存を完了できる。受信箱のないアドレス宛のメールは`AGENTPOST_UNKNOWN_ADDRESS_MODE`に従う。既定では専用の受信箱を作成し、`catch_all`では`_catchall@`に集め、`ignore`では受理して黙って破棄する。詳細は[未発行アドレス宛のメール](http-api.ja.md#未発行アドレス宛のメール)を参照。
 
 公式資料: [ルーティング設定](https://developers.cloudflare.com/email-service/configuration/email-routing-addresses/)。
 

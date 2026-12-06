@@ -111,9 +111,11 @@ Email Routing sends every recipient on the domain to the Worker. An active inbox
 | ----------------------- | -------------------------------------------------------------------------------------------- |
 | `auto_create` (default) | Create an inbox for that address and deliver into it                                         |
 | `catch_all`             | Deliver into the shared `_catchall@<AGENTPOST_EMAIL_DOMAIN>` inbox, creating it on first use |
-| `ignore`                | Reject at SMTP (`Unknown or disabled recipient`) and store nothing                           |
+| `ignore`                | Accept at SMTP and silently discard: nothing is created, stored or forwarded, and no bounce  |
 
 Any other value is a configuration error: mail for unknown recipients fails in the email handler and is not stored. Other domains are always rejected, and mail over 10 MiB is rejected (`Message exceeds 10 MiB limit`) before any inbox is created, in every mode.
+
+`ignore` applies only to addresses on `AGENTPOST_EMAIL_DOMAIN` with no inbox record, whatever their local part. The sender sees a successful delivery, and the Worker logs only an `unknown_recipient_discarded` event without the address; the mail cannot be recovered. Disabled inboxes and other domains still reject.
 
 Inboxes created by either mode:
 

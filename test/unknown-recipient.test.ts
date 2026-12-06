@@ -345,10 +345,26 @@ describe("catch_all", () => {
 });
 
 describe("ignore", () => {
-  test("unknown recipients are rejected and nothing is created or stored", async () => {
+  test("unknown recipients are accepted and silently discarded", async () => {
+    // Global forwarding is configured, yet discarded mail must never be forwarded.
+    await enableGlobalForwarding();
     const incoming = email("unknown@example.com");
     await receive(incoming, withMode("ignore"));
-    expect(incoming.setReject).toHaveBeenCalledWith("Unknown or disabled recipient");
+    expect(incoming.setReject).not.toHaveBeenCalled();
+    expect(incoming.forward).not.toHaveBeenCalled();
+    expect(incoming.reply).not.toHaveBeenCalled();
+    expect(await inboxRows()).toHaveLength(0);
+    expect((await env.MAIL.list()).objects).toHaveLength(0);
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM messages").first())?.n).toBe(0);
+    expect(
+      (await env.DB.prepare("SELECT COUNT(*) AS n FROM forwarding_deliveries").first())?.n,
+    ).toBe(0);
+  });
+
+  test("addresses that are not valid local parts are discarded too", async () => {
+    const incoming = email("not a valid local part!@example.com");
+    await receive(incoming, withMode("ignore"));
+    expect(incoming.setReject).not.toHaveBeenCalled();
     expect(await inboxRows()).toHaveLength(0);
     expect((await env.MAIL.list()).objects).toHaveLength(0);
   });

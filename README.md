@@ -150,7 +150,7 @@ You need:
 - Email Routing and Email Sending enabled for that domain.
 - An Email Sending API token and your chosen [authentication configuration](docs/authentication.md).
 
-Follow the [deployment guide](docs/deploy.md) to create resources, configure DNS and secrets, deploy the Worker, and route catch-all mail to it. You do not need a routing rule for every address: by default the first mail to an unissued address on your domain creates a dedicated inbox (`AGENTPOST_UNKNOWN_ADDRESS_MODE` can switch this to a shared catch-all inbox or rejection), and disabled inboxes reject mail.
+Follow the [deployment guide](docs/deploy.md) to create resources, configure DNS and secrets, deploy the Worker, and route catch-all mail to it. You do not need a routing rule for every address: by default the first mail to an unissued address on your domain creates a dedicated inbox (`AGENTPOST_UNKNOWN_ADDRESS_MODE` can switch this to a shared catch-all inbox or silent discard), and disabled inboxes reject mail.
 
 After deployment, point `AGENTPOST_API_URL` at the Worker's HTTPS URL. Supplying real sending credentials in local `.dev.vars` can also call the real provider, so use a recipient you control for any real send test.
 

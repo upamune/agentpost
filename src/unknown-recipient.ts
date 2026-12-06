@@ -7,7 +7,7 @@ import type { Env } from "./types";
  * Handling of mail for an address on the managed domain that has no inbox record:
  * - auto_create (default): create an inbox for that address and deliver into it.
  * - catch_all: deliver into the shared `_catchall@<domain>` inbox, creating it on first use.
- * - ignore: reject at SMTP and store nothing.
+ * - ignore: accept at SMTP and silently discard (nothing is created, stored or forwarded).
  */
 const MODES = ["auto_create", "catch_all", "ignore"] as const;
 type UnknownAddressMode = (typeof MODES)[number];
@@ -34,17 +34,22 @@ function firstMessageId(message: ForwardableEmailMessage): string | null {
   return value ? value.slice(0, MAX_MESSAGE_ID_LENGTH) : null;
 }
 
+/** Returned for mail that is accepted at SMTP but dropped without being stored or forwarded. */
+export const DISCARD = "discard" as const;
+
 /**
  * Admit mail for a recipient without an active inbox according to the configured mode.
  * A recipient that still has a (disabled) inbox record is never admitted, so it keeps rejecting.
+ * Returns DISCARD when the mail should be accepted and dropped, or null when it should be rejected.
  */
 export async function unknownRecipientAdmission(env: Env, message: ForwardableEmailMessage) {
   const mode = unknownAddressMode(env);
-  if (mode === "ignore" || !onManagedDomain(env, message.to)) return null;
+  if (!onManagedDomain(env, message.to)) return null;
   const existing = await env.DB.prepare("SELECT 1 FROM inboxes WHERE address = ?")
     .bind(message.to.toLowerCase())
     .first();
   if (existing) return null;
+  if (mode === "ignore") return DISCARD;
   return mode === "catch_all" ? catchallAdmission(env, message) : autoCreateAdmission(env, message);
 }
 
