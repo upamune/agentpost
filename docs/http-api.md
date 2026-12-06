@@ -33,8 +33,6 @@ An admin token provisions and administers inboxes and can access every inbox. An
 | POST   | `/v1/events/poll`                                            | Poll events                                           |
 | GET    | `/v1/domain/check`                                           | Read-only domain DNS/provider diagnostics (admin)     |
 | GET    | `/v1/health`                                                 | Storage access, backlog, and attention counts (admin) |
-| GET    | `/v1/catchall`                                               | Catch-all inbox state (admin)                         |
-| POST   | `/v1/catchall`                                               | Provision the catch-all inbox idempotently (admin)    |
 
 List limits range from 1 to 100, default 25. Use `next_cursor` for inbound message pagination and `next_offset` for inbox/outbox pagination. See [MCP and Events](mcp-events.md) for event inputs and cursor behavior. The CLI/stdio MCP client bounds successful JSON responses at 64 MiB; reduce the page limit for unusually large outbox pages.
 
@@ -105,22 +103,29 @@ Use `GET`, `PUT`, and `DELETE /v1/inboxes/{inbox}/webhook` for configuration, an
 
 See [forwarding API](forwarding.md#http-api-and-mcp) for administrator-only global defaults, inbox inherit/custom/off overrides, recent outcomes and acknowledgment. All endpoints retain the usual authentication, JSON content-type, size, origin and rate-limit checks.
 
-## Catch-all inbox
+## Unknown recipients
 
-Email Routing sends every recipient on the domain to the Worker. Without a catch-all inbox, recipients without an inbox record receive an SMTP rejection, so mail sent to an address before its inbox exists is lost. An administrator can provision one quarantine inbox that retains that mail instead:
+Email Routing sends every recipient on the domain to the Worker. An active inbox always receives its own mail, and a disabled inbox always rejects (`Unknown or disabled recipient`) and is never recreated. Mail for an address on `AGENTPOST_EMAIL_DOMAIN` that has **no inbox record** is handled by the Worker variable `AGENTPOST_UNKNOWN_ADDRESS_MODE`:
 
-```sh
-curl -X POST "$AGENTPOST_API_URL/v1/catchall" \
-  -H "Authorization: Bearer $AGENTPOST_API_TOKEN"
-```
+| Mode                    | Behavior                                                                                     |
+| ----------------------- | -------------------------------------------------------------------------------------------- |
+| `auto_create` (default) | Create an inbox for that address and deliver into it                                         |
+| `catch_all`             | Deliver into the shared `_catchall@<AGENTPOST_EMAIL_DOMAIN>` inbox, creating it on first use |
+| `ignore`                | Accept at SMTP and silently discard: nothing is created, stored or forwarded, and no bounce  |
 
-The first call creates `_catchall@<AGENTPOST_EMAIL_DOMAIN>` (override the local part with the optional `AGENTPOST_CATCHALL_LOCAL_PART` Worker variable, same rules as `local_part`), records it under the D1 `maintenance` key `catchall_inbox_id`, sets its forwarding to `off`, and returns 201 with `{"configured":true,"created":true,"inbox":{...},"forwarding":{"mode":"off"}}`. A token-authenticated call also returns its inbox `token` once; store it privately. Later calls return 200 with the same inbox and no token, and reset its forwarding to `off` if it was changed. If another inbox already owns the address the call returns 409 and changes nothing; an invalid local-part setting returns 503. `GET /v1/catchall` returns `{"configured":false}` or the same state without creating anything. Both endpoints require admin access.
+Any other value is a configuration error: mail for unknown recipients fails in the email handler and is not stored. Other domains are always rejected, and mail over 10 MiB is rejected (`Message exceeds 10 MiB limit`) before any inbox is created, in every mode.
 
-Admission order for each SMTP recipient:
+`ignore` applies only to addresses on `AGENTPOST_EMAIL_DOMAIN` with no inbox record, whatever their local part. The sender sees a successful delivery, and the Worker logs only an `unknown_recipient_discarded` event without the address; the mail cannot be recovered. Disabled inboxes and other domains still reject.
 
-1. An active inbox with the address receives the mail as before.
-2. A disabled inbox keeps its record and still rejects (`Unknown or disabled recipient`).
-3. An address on `AGENTPOST_EMAIL_DOMAIN` with no inbox record goes to the catch-all inbox, if one is provisioned and active. Otherwise it is rejected exactly as before. Other domains are never caught.
-4. The 10 MiB limit applies after admission, including catch-all delivery.
+Inboxes created by either mode:
 
-Catch-all mail uses the normal raw-first pipeline. The original recipient stays in `envelope_to` in both R2 metadata and the D1 message, and the message identity includes that recipient, so one MIME sent to several unknown addresses keeps one message per recipient. Read it through the ordinary inbox endpoints, CLI, or MCP with the catch-all inbox ID. Unknown-recipient mail is never forwarded: its forwarding decision is always `skipped`, even if global forwarding or an inbox override is configured. Disable the catch-all inbox with `PATCH /v1/inboxes/{inbox}` to return to rejection. Retention and automatic deletion are not implemented yet; review and clean up the quarantine manually.
+- have the lowercase address, `label` set to the local part, fixed explanatory `notes`, and no owner (only administrators see them);
+- start with forwarding mode `off`, so mail to unissued addresses is never forwarded unless an administrator later changes that inbox's forwarding;
+- report their origin in inbox details and listings as `"auto_created":{"first_received_at":<ms>,"first_message_id":"<Message-ID header of the first mail, or null>"}`. Explicitly provisioned inboxes report `"auto_created":null`;
+- have an inbox token that is never revealed. Use the admin token, or rotate the token with `POST /v1/inboxes/{inbox}/token`.
+
+The address is unique, so concurrent first arrivals create exactly one inbox and every arrival is delivered into it.
+
+`auto_create` requires the local part to follow the same rules as `local_part`; other recipients are rejected. Spam and mistyped addresses also create inboxes; automatic creation is not rate limited, so review and disable unwanted inboxes manually.
+
+`catch_all` keeps each original recipient in `envelope_to` (R2 metadata and the D1 message), and its message identity includes that recipient, so one MIME sent to several unknown addresses keeps one message per recipient. Mail it admits is never forwarded: the forwarding decision is always `skipped`, even if the catch-all inbox has an override. Disable the catch-all inbox with `PATCH /v1/inboxes/{inbox}` to reject unknown mail instead. If an OAuth agent owns an inbox named `_catchall`, unknown mail is rejected rather than delivered to it. Retention and automatic deletion are not implemented; review and clean up the catch-all inbox manually.

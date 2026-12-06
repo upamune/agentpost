@@ -60,6 +60,7 @@ test("existing inboxes migrate with empty metadata and retain identity, label, t
     urls: [],
     active: 0,
     created_at: 123,
+    auto_created: null,
   });
   expect(
     await env.DB.prepare("SELECT token_hash,active_version FROM inboxes WHERE id=?")
@@ -81,6 +82,7 @@ test("create/get/list round-trip free-form notes and multiple site URLs without 
     urls,
     active: 1,
     created_at: expect.any(Number),
+    auto_created: null,
   });
   const listed = await (await request()).json<{ items: unknown[] }>();
   expect(listed.items).toEqual([details]);
