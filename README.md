@@ -53,6 +53,8 @@ Read and search loaded mail, download received files, and compose or reply in pl
 
 The address list shows the name before `@` and wraps long names. Message details and the sender field show the full address. On foldable screens, opening the device keeps the selected message and any draft in place. At widths of 680–1,100 CSS pixels, the message list and reader appear side by side.
 
+Right-click a message in either list or long-press it on a touch screen. The menu shows the available actions and their keys. Press a displayed key to act directly. Opening the menu on a checked row targets the whole selection. Opening it on an unchecked row targets only that message.
+
 Press `?` outside text fields to search keyboard shortcuts. Open the command menu with `⌘ K` on Mac or `Ctrl K` elsewhere to run an action or jump to a folder. Move with `J` and `K`, open with `Enter`, select with `X`, and archive with `E`. Actions apply to checked messages first, then to the focused or open message. Hover over toolbar icons to see their keys.
 
 The React and TypeScript UI lives in `web/`. Vite+ builds `public/mail/` before local Worker startup, dry runs and deployment. Run `mise run mail:preview` for [live editing with local fixtures](http://127.0.0.1:8792/mail/?data=worst) without a Worker API, or `mise run test:web` to run the UI tests.

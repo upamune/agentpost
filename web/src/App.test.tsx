@@ -203,3 +203,98 @@ it("keeps focus across page boundaries and returns to the last open message", as
     "Workspace event #25",
   );
 });
+
+async function menuOn(target: HTMLElement) {
+  fireEvent.contextMenu(target, { button: 2, clientX: 240, clientY: 110 });
+  const menu = await screen.findByRole("menu", { name: "Message actions" });
+  return within(menu);
+}
+
+it("scopes menu shortcuts to the right-clicked row or its selection", async () => {
+  const user = setup();
+  const maya = await button(/Design review notes/);
+  const linear = await button(/Your weekly workspace digest/);
+  await user.keyboard("jxjx");
+  const single = await menuOn(linear);
+  const archive = single.getByRole("menuitem", { name: "Archive" });
+  expect(archive.getAttribute("aria-keyshortcuts")).toBe("E");
+  expect(archive.querySelector("kbd")?.textContent).toBe("E");
+  expect(single.getByRole("menuitem", { name: "Reply" }).querySelector("kbd")?.textContent).toBe(
+    "R",
+  );
+  await user.keyboard("e");
+  await waitFor(() => expect(linear.isConnected).toBe(false));
+  expect(maya.isConnected).toBe(true);
+  expect(screen.getAllByRole("checkbox", { checked: true })).toHaveLength(2);
+  const batch = await menuOn(maya);
+  batch.getByText("2 messages selected");
+  expect(batch.queryByRole("menuitem", { name: "Reply" })).toBeNull();
+  await user.click(batch.getByRole("menuitem", { name: "Move to trash" }));
+  await waitFor(() => expect(maya.isConnected).toBe(false));
+  await user.click(await button("Trash"));
+  const trashed = await menuOn(await button(/Design review notes/));
+  expect(trashed.queryByRole("menuitem", { name: "Move to trash" })).toBeNull();
+  await user.click(trashed.getByRole("menuitem", { name: "Move to inbox" }));
+  expect(screen.queryByRole("button", { name: /Design review notes/ })).toBeNull();
+});
+
+it("dismisses the menu without opening mail and supports actions in the split reader", async () => {
+  const user = setup();
+  const maya = await button(/Design review notes/);
+  await menuOn(maya);
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+  expect(maya.closest(".unread")).toBeTruthy();
+  await user.click(maya);
+  const pane = within(await screen.findByRole("navigation", { name: "Messages on this page" }));
+  const sibling = pane.getByRole("button", { name: /Your weekly workspace digest/ });
+  await menuOn(sibling);
+  await user.keyboard("e");
+  await waitFor(() => expect(sibling.isConnected).toBe(false));
+  expect(screen.getByRole("heading", { name: "Design review notes" })).toBeDefined();
+  const body = document.querySelector("article")!;
+  expect(fireEvent.contextMenu(body)).toBe(true);
+  expect(screen.queryByRole("menu")).toBeNull();
+});
+
+it("loads the actual Reply-To before composing from a received message menu", async () => {
+  const fetcher = vi.fn(async (path: string) => {
+    if (path.startsWith("/v1/inboxes?"))
+      return Response.json({
+        items: [{ id: "live", address: "robot@example.test", active: 1 }],
+        next_offset: null,
+      });
+    if (path.endsWith("/messages?limit=25"))
+      return Response.json({
+        items: [
+          {
+            id: "note",
+            envelope_from: "bounce@example.test",
+            subject: "Ticket update",
+            created_at: Date.now(),
+            status: "ready",
+          },
+        ],
+        next_cursor: null,
+      });
+    if (path.endsWith("/messages/note"))
+      return Response.json({
+        status: "ready",
+        content: {
+          reply_to: [{ address: "help@example.test" }],
+          attachments: [],
+          text: "Hello",
+          html: "",
+        },
+      });
+    throw new Error("Unexpected request");
+  });
+  vi.stubGlobal("fetch", fetcher);
+  const user = setup();
+  await user.click(await button("Demo"));
+  await user.click(await button("Connect"));
+  const menu = await menuOn(await button(/Ticket update/));
+  await user.click(menu.getByRole("menuitem", { name: "Reply" }));
+  await screen.findByDisplayValue("help@example.test");
+  expect(fetcher).toHaveBeenCalledTimes(3);
+});

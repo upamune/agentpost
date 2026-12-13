@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { FileText, Paperclip, Reply } from "lucide-react";
 import { KeyHint, ShortcutHint } from "./shortcut-hint";
+import { MessageMenu, type MenuOptions } from "./message-menu";
 import { Button } from "./ui/button";
 import { Avatar, Flag, Status } from "./controls";
 import { sender, subjectText, type Mail } from "@/mail/model";
@@ -9,23 +10,20 @@ import { cn } from "@/lib/utils";
 
 export function Row({
   item,
-  checked,
+  menu,
   active,
   starHint,
   focus,
-  select,
   star,
-  open,
 }: {
   item: Mail;
-  checked: boolean;
+  menu: MenuOptions;
   active: boolean;
   starHint: boolean;
   focus: () => void;
-  select: () => void;
   star: () => void;
-  open: () => void;
 }) {
+  const { checked, open, select } = menu;
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (active && button.current) {
@@ -38,69 +36,71 @@ export function Row({
   const subject = subjectText(item.subject);
   const preview = item.text?.trim().slice(0, 180);
   return (
-    <div
-      onFocus={(event) => {
-        if (event.target.matches(":focus-visible")) focus();
-      }}
-      className={cn(
-        "mail-row",
-        item.read ? "bg-[#f9fafe]" : "unread bg-white",
-        checked && "selected",
-        active && "focused",
-      )}
-    >
-      {item.folder === "Drafts" ? (
-        <FileText className="size-5 text-slate-500" />
-      ) : (
-        <>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={checked}
-              aria-keyshortcuts="X"
-              aria-label={"Select " + subject}
-              onChange={select}
-            />
-          </label>
-          <div className="flag">
-            <Flag item={item} toggle={star} hint={starHint} />
-          </div>
-        </>
-      )}
-      <button
-        ref={button}
-        className="open"
-        aria-keyshortcuts="Enter"
-        onClick={open}
-        onKeyDown={(event) => {
-          if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229)
-            return;
-          event.preventDefault();
-          if (!event.repeat) open();
+    <MessageMenu options={menu}>
+      <div
+        onFocus={(event) => {
+          if (event.target.matches(":focus-visible")) focus();
         }}
+        className={cn(
+          "mail-row",
+          item.read ? "bg-[#f9fafe]" : "unread bg-white",
+          checked && "selected",
+          active && "focused",
+        )}
       >
-        <Avatar item={item} />
-        <bdi className="sender truncate font-medium" title={sender(item)}>
-          {sender(item)}
-        </bdi>
-        <span className="summary truncate">
-          <Status item={item} />
-          <bdi className="subject">{subject}</bdi>
-          {preview && <bdi className="preview truncate text-slate-500">{preview}</bdi>}
-        </span>
-        <span className="clip w-4 text-slate-500">
-          {item.files.length > 0 && <Paperclip className="size-4" />}
-        </span>
-        <span
-          className="mailbox-name text-right text-xs whitespace-nowrap text-slate-500"
-          title={item.box.address}
+        {item.folder === "Drafts" ? (
+          <FileText className="size-5 text-slate-500" />
+        ) : (
+          <>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={checked}
+                aria-keyshortcuts="X"
+                aria-label={"Select " + subject}
+                onChange={select}
+              />
+            </label>
+            <div className="flag">
+              <Flag item={item} toggle={star} hint={starHint} />
+            </div>
+          </>
+        )}
+        <button
+          ref={button}
+          className="open"
+          aria-keyshortcuts="Enter"
+          onClick={open}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229)
+              return;
+            event.preventDefault();
+            if (!event.repeat) open();
+          }}
         >
-          <span className="min-[1101px]:hidden">{shortAddress(item.box.address, 10)}</span>
-          <span className="max-[1101px]:hidden">{shortAddress(item.box.address, 22)}</span>
-        </span>
-        <time title={new Date(item.date).toLocaleString("en-US")}>{timestamp(item.date)}</time>
-      </button>
-    </div>
+          <Avatar item={item} />
+          <bdi className="sender truncate font-medium" title={sender(item)}>
+            {sender(item)}
+          </bdi>
+          <span className="summary truncate">
+            <Status item={item} />
+            <bdi className="subject">{subject}</bdi>
+            {preview && <bdi className="preview truncate text-slate-500">{preview}</bdi>}
+          </span>
+          <span className="clip w-4 text-slate-500">
+            {item.files.length > 0 && <Paperclip className="size-4" />}
+          </span>
+          <span
+            className="mailbox-name text-right text-xs whitespace-nowrap text-slate-500"
+            title={item.box.address}
+          >
+            <span className="min-[1101px]:hidden">{shortAddress(item.box.address, 10)}</span>
+            <span className="max-[1101px]:hidden">{shortAddress(item.box.address, 22)}</span>
+          </span>
+          <time title={new Date(item.date).toLocaleString("en-US")}>{timestamp(item.date)}</time>
+        </button>
+      </div>
+    </MessageMenu>
   );
 }
 
@@ -112,7 +112,7 @@ interface ReaderProps {
   error: Error | null;
   retry: () => void;
   star: () => void;
-  open: (item: Mail) => void;
+  menuFor: (item: Mail) => MenuOptions;
   reply: () => void;
   download: (index?: number) => void;
 }
@@ -124,7 +124,7 @@ export function Reader({
   error,
   retry,
   star,
-  open,
+  menuFor,
   reply,
   download,
 }: ReaderProps) {
@@ -141,24 +141,28 @@ export function Reader({
         aria-label="Messages on this page"
         className="siblings hidden overflow-auto overscroll-contain border-r bg-slate-50 p-2"
       >
-        {visible.map((sibling) => (
-          <button
-            key={sibling.id}
-            ref={sibling.id === item.id ? selected : null}
-            onClick={() => open(sibling)}
-            aria-current={item.id === sibling.id ? "true" : undefined}
-            className="mb-1 flex w-full flex-col gap-1 rounded-[10px] px-3 py-3 text-left text-[13px] hover:bg-slate-100 aria-current:bg-blue-100 aria-current:text-blue-700"
-          >
-            <bdi className="w-full truncate text-sm font-semibold">{sender(sibling)}</bdi>
-            <bdi className="w-full truncate">{subjectText(sibling.subject)}</bdi>
-            <bdi
-              className="w-full text-xs wrap-anywhere text-slate-600"
-              title={sibling.box.address}
-            >
-              {localPart(sibling.box.address)}
-            </bdi>
-          </button>
-        ))}
+        {visible.map((sibling) => {
+          const menu = menuFor(sibling);
+          return (
+            <MessageMenu key={sibling.id} options={menu}>
+              <button
+                ref={sibling.id === item.id ? selected : null}
+                onClick={menu.open}
+                aria-current={item.id === sibling.id ? "true" : undefined}
+                className="mb-1 flex w-full flex-col gap-1 rounded-[10px] px-3 py-3 text-left text-[13px] hover:bg-slate-100 aria-current:bg-blue-100 aria-current:text-blue-700"
+              >
+                <bdi className="w-full truncate text-sm font-semibold">{sender(sibling)}</bdi>
+                <bdi className="w-full truncate">{subjectText(sibling.subject)}</bdi>
+                <bdi
+                  className="w-full text-xs wrap-anywhere text-slate-600"
+                  title={sibling.box.address}
+                >
+                  {localPart(sibling.box.address)}
+                </bdi>
+              </button>
+            </MessageMenu>
+          );
+        })}
       </nav>
       <article
         className="min-w-0 overflow-auto overscroll-contain p-4 wrap-anywhere sm:p-6 lg:p-8"

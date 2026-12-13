@@ -4,6 +4,8 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useMediaQuery, useTimeout } from "@mantine/hooks";
 import { Inbox } from "lucide-react";
 import { Header, Sidebar } from "./components/navigation";
+import { messageActions } from "./components/message-actions";
+import type { MenuOptions } from "./components/message-menu";
 import { Toolbar } from "./components/toolbar";
 import { Reader, Row } from "./components/messages";
 import type { Panel } from "./components/panels";
@@ -84,6 +86,7 @@ function Workspace({ sample, session, connect }: Props) {
   const search = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const scroll = useRef(0);
+  const replyRequest = useRef<string | undefined>(undefined);
   const [order, setOrder] = useState<string[]>([]);
   const box = store.boxes.find((entry) => entry.id === address);
   const items = folder === "Drafts" ? store.drafts : store.mail;
@@ -126,6 +129,7 @@ function Workspace({ sample, session, connect }: Props) {
   }, [message, folder, address]);
 
   function route(next: Folder, id?: string, mailId?: string, replace = false) {
+    replyRequest.current = undefined;
     void navigate({ to: "/", search: { folder: next, address: id, message: mailId }, replace });
   }
   function reset() {
@@ -183,12 +187,47 @@ function Workspace({ sample, session, connect }: Props) {
     setDrawer(false);
     edit(draftFor(from, reply));
   }
-  function change(patch: Partial<Flags>) {
-    store.update(actionable, patch);
-    if (patch.folder) setCursor(undefined);
-    select([]);
+  // A list result has only the envelope sender. Wait for Reply-To from the reader.
+  useEffect(() => {
+    if (!replyRequest.current || replyRequest.current !== current?.id) return;
+    if (panel || draft || store.details.error) {
+      replyRequest.current = undefined;
+      return;
+    }
+    if (store.details.isFetching) return;
+    replyRequest.current = undefined;
+    if (canReply) edit(draftFor(current.box, current));
+  }, [current, panel, draft, canReply, store.details.error, store.details.isFetching]);
+
+  function menuFor(item: Mail): MenuOptions {
+    const checked = !current && selection.includes(item.id);
+    const items = checked ? targets : [item];
+    return {
+      items,
+      checked,
+      open: () => open(item),
+      select: !current && item.folder !== "Drafts" ? () => toggleSelection(item) : undefined,
+      reply:
+        item.status === "ready" && (item.from || item.replyTo) && (item !== current || canReply)
+          ? () => {
+              if (current === item && canReply) write(item);
+              else {
+                open(item);
+                replyRequest.current = item.id;
+              }
+            }
+          : undefined,
+      change: (patch) => change(patch, items),
+    };
+  }
+  function change(patch: Partial<Flags>, items = actionable) {
+    store.update(items, patch);
+    if (patch.folder && items.some((item) => item.id === cursor)) setCursor(undefined);
+    if (items.some((item) => selection.includes(item.id))) select([]);
     show(undefined);
-    if (current && patch.star === undefined) back();
+    if (current && patch.star === undefined && items.includes(current)) back();
+    else if (current && patch.folder)
+      setOrder((ids) => ids.filter((id) => !items.some((item) => item.id === id)));
     if (patch.folder) notify("Moved to " + patch.folder + " in this tab");
   }
   async function download(index?: number) {
@@ -255,8 +294,7 @@ function Workspace({ sample, session, connect }: Props) {
         document.activeElement.blur();
     }
   }
-  const mutable = actionable.length > 0 && actionable.every((item) => item.folder !== "Outbox");
-  const restore = actionable.every((item) => item.folder === "Archive" || item.folder === "Trash");
+  const flags = messageActions(actionable, folder, change);
   function openPanel(next: Panel) {
     setDrawer(false);
     show(next);
@@ -281,13 +319,10 @@ function Workspace({ sample, session, connect }: Props) {
     escape,
     select: focused && folder !== "Drafts" ? () => toggleSelection(focused) : undefined,
     page: !current && visible.length && folder !== "Drafts" ? togglePage : undefined,
-    star: actionable.length ? () => change({ star: !starred }) : undefined,
-    read: mutable ? () => change({ read: actionable.some((item) => !item.read) }) : undefined,
-    archive: mutable ? () => change({ folder: restore ? "Inbox" : "Archive" }) : undefined,
-    trash:
-      mutable && actionable.some((item) => item.folder !== "Trash")
-        ? () => change({ folder: "Trash" })
-        : undefined,
+    star: flags.star?.run,
+    read: actionable.length ? flags.read?.run : undefined,
+    archive: actionable.length ? flags.archive?.run : undefined,
+    trash: actionable.length ? flags.trash?.run : undefined,
     reply: canReply ? () => write(current) : undefined,
   };
   useMailShortcuts(actions, !!panel || !!draft, drawer);
@@ -373,7 +408,7 @@ function Workspace({ sample, session, connect }: Props) {
             retry={() => void store.details.refetch()}
             download={download}
             star={() => change({ star: !current.star })}
-            open={open}
+            menuFor={menuFor}
             reply={() => write(current)}
           />
         ) : (
@@ -412,13 +447,11 @@ function Workspace({ sample, session, connect }: Props) {
               <Row
                 key={item.id}
                 item={item}
-                checked={selection.includes(item.id)}
-                select={() => toggleSelection(item)}
+                menu={menuFor(item)}
                 active={focused === item}
                 starHint={actionable.length === 1 && actionable[0] === item}
                 focus={() => setCursor(item.id)}
                 star={() => store.update([item], { star: !item.star })}
-                open={() => open(item)}
               />
             ))}
             {pending && (

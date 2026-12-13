@@ -130,13 +130,13 @@ export function FixtureSwitch({ value }: { value: string }) {
   return (
     <nav
       aria-label="Preview data"
-      className="fixed bottom-1 left-1/2 z-30 flex -translate-x-1/2 whitespace-nowrap rounded-xl bg-slate-200 p-1 text-[11px] shadow"
+      className="fixed bottom-[3px] left-1/2 z-30 flex max-w-full -translate-x-1/2 overflow-x-auto rounded-xl bg-slate-200 p-[4px] text-[11px] leading-[16px] whitespace-nowrap shadow"
     >
       {cases.map(([id, text]) => (
         <a
           key={id}
           href={"?data=" + id}
-          className="rounded-lg px-1.5 py-2 aria-current:bg-white sm:px-3"
+          className="rounded-lg px-[6px] py-[7px] aria-current:bg-white sm:px-[12px]"
           aria-current={value === id ? "page" : undefined}
         >
           {text}

@@ -57,7 +57,7 @@ export function ariaKeys(id: Shortcut) {
     .join(" ");
 }
 
-function match(event: KeyboardEvent) {
+export function matchShortcut(event: KeyboardEvent) {
   if (event.altKey || (event.ctrlKey && event.metaKey)) return;
   const mod = event.ctrlKey || event.metaKey;
   if (event.key === "?" || (event.key === "/" && (event.shiftKey || mod))) return "shortcuts";
@@ -69,6 +69,7 @@ function match(event: KeyboardEvent) {
 export function useMailShortcuts(actions: Actions, blocked: boolean, drawer: boolean) {
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     if (blocked || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+    if (document.querySelector("[role=menu]")) return;
     const target = event.target;
     if (target instanceof HTMLElement) {
       if (
@@ -79,7 +80,7 @@ export function useMailShortcuts(actions: Actions, blocked: boolean, drawer: boo
       // Row buttons handle Enter directly to suppress key repeats.
       if (event.key === "Enter" && target.closest("button,input,a")) return;
     }
-    const id = match(event);
+    const id = matchShortcut(event);
     if (!id || !actions[id]) return;
     if (drawer && !["escape", "compose", "commands", "shortcuts", "search"].includes(id)) return;
     event.preventDefault();

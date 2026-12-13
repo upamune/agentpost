@@ -96,7 +96,7 @@
   --gap: 0px;
 }
 #root.preview {
-  --gap: max(44px, 2.5rem);
+  --gap: 44px;
 }
 .workspace {
   height: calc(100dvh - var(--gap));
@@ -700,5 +700,49 @@ main {
   }
   .command-panel .command-guide {
     display: none;
+  }
+}
+
+.mail-row[data-popup-open]:not(.selected),
+.siblings button[data-popup-open] {
+  background: #edf2fc;
+}
+
+.message-menu {
+  @apply rounded-xl border bg-white p-1 text-sm text-slate-800 outline-none;
+  width: min(15.5rem, calc(100vw - 16px));
+  max-height: min(var(--available-height), calc(100dvh - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-shadow:
+    0 3px 8px #0f172a0a,
+    0 12px 34px #0f172a1c;
+}
+.message-menu [role="menuitem"] {
+  min-height: 34px;
+}
+.message-menu kbd {
+  font-size: 0.8125rem;
+  margin-left: auto;
+  color: #52627d;
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  .message-menu [role="menuitem"] {
+    min-height: 44px;
+  }
+}
+
+@media (max-height: 540px) {
+  .mail-toolbar {
+    max-height: 40dvh;
+    overflow-y: auto;
+  }
+  .workspace:not(.hide-compose, .drawer) .floating {
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    gap: 0;
+    font-size: 0;
   }
 }

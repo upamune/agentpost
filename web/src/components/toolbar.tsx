@@ -1,13 +1,5 @@
-import {
-  Archive,
-  ArrowLeft,
-  EllipsisVertical,
-  MailOpen,
-  Mail as Envelope,
-  RefreshCw,
-  Trash2,
-  Undo2,
-} from "lucide-react";
+import { ArrowLeft, EllipsisVertical, RefreshCw } from "lucide-react";
+import { messageActions } from "./message-actions";
 import { Pager, Tool } from "./controls";
 import { number, type Flags, type Folder, type Mail } from "@/mail/model";
 
@@ -49,12 +41,8 @@ export function Toolbar({
   more,
   setUnread,
 }: Props) {
-  const restore = actionable.length
-    ? actionable.every((item) => item.folder === "Archive" || item.folder === "Trash")
-    : folder === "Archive" || folder === "Trash";
-  const read = actionable.some((item) => !item.read);
+  const actions = messageActions(actionable, folder, change);
   const empty = targets.length === 0;
-  const actions = folder !== "Outbox" && !actionable.some((item) => item.folder === "Outbox");
   const pager = (
     <Pager
       reading={!!current}
@@ -65,7 +53,7 @@ export function Toolbar({
     />
   );
   return (
-    <div className="border-b px-5 max-sm:px-2.5">
+    <div className="mail-toolbar border-b px-5 max-sm:px-2.5">
       {!current && (
         <div className="flex min-h-12 flex-wrap items-center gap-3 pt-4 pb-1 max-sm:gap-1.5 max-sm:py-0">
           <h1
@@ -109,32 +97,24 @@ export function Toolbar({
               <Tool icon={RefreshCw} label="Refresh" shortcut="refresh" onClick={refresh} />
             </>
           )}
-          {actions && (
+          {actions.archive && (
             <div className={!actionable.length ? "actions max-[1001px]:hidden" : "actions"}>
               <i className="mx-2 h-5 w-px bg-slate-200 max-sm:hidden" />
-              <Tool
-                icon={restore ? Undo2 : Archive}
-                shortcut="archive"
-                label={restore ? "Move to inbox" : "Archive"}
-                disabled={!actionable.length}
-                onClick={() => change({ folder: restore ? "Inbox" : "Archive" })}
-              />
-              {(current?.folder ?? folder) !== "Trash" && (
-                <Tool
-                  icon={Trash2}
-                  label="Move to trash"
-                  shortcut="trash"
-                  disabled={!actionable.length}
-                  onClick={() => change({ folder: "Trash" })}
-                />
-              )}
-              <Tool
-                icon={read ? MailOpen : Envelope}
-                shortcut="read"
-                label={read ? "Mark as read" : "Mark as unread"}
-                disabled={!actionable.length}
-                onClick={() => change({ read })}
-              />
+              {(["archive", "trash", "read"] as const).map((id) => {
+                const entry = actions[id];
+                return (
+                  entry && (
+                    <Tool
+                      key={id}
+                      icon={entry.icon}
+                      shortcut={id}
+                      label={entry.label}
+                      disabled={!actionable.length}
+                      onClick={entry.run}
+                    />
+                  )
+                );
+              })}
             </div>
           )}
           <Tool icon={EllipsisVertical} label="More actions" onClick={more} />
