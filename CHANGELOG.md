@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.3.2](https://github.com/upamune/agentpost/compare/v0.3.1...v0.3.2) - 2026-12-13
+
+### Other Changes
+- Handle mail to unissued addresses with one mode: auto_create (default), catch_all or ignore by @upamune in https://github.com/upamune/agentpost/pull/45
+- Add a foldable-friendly mail UI to agentpost by @upamune in https://github.com/upamune/agentpost/pull/47
+
 ## [v0.3.1](https://github.com/upamune/agentpost/compare/v0.3.0...v0.3.1) - 2026-11-22
 
 ### Dependencies
