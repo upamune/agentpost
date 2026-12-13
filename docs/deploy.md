@@ -116,6 +116,8 @@ mise run ci
 mise exec -- bun run deploy
 ```
 
+`bun run deploy` builds the public mail UI under `/mail/`. Run `mise exec -- bun run build:web` before a direct Wrangler versions upload. The fixture switch is available only on the local Vite+ server.
+
 Deployment also creates the `AGENTPOST_INBOX_COORDINATOR` binding and the SQLite migration for `InboxCoordinator`. Declare that binding explicitly in named environments. Before upgrading or restoring an existing installation, read [coordinator state assumptions](operations.md#coordinator-state-assumptions).
 
 Use the returned Worker URL as `AGENTPOST_API_URL`. CI neither deploys production nor sends real mail.

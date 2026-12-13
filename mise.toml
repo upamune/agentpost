@@ -38,7 +38,10 @@ run = ["bun run lint", "bun run knip", "pinact run --check", "actionlint"]
 run = "bun run typecheck"
 
 [tasks.test]
-depends = ["test:worker", "test:bun"]
+depends = ["test:worker", "test:bun", "test:web"]
+
+[tasks."test:web"]
+run = "bun run test:web"
 
 [tasks."test:worker"]
 run = "bun run test:worker"
@@ -137,3 +140,6 @@ depends = [
 
 [tasks."site:build"]
 run = "bun run scripts/build-site.ts"
+
+[tasks."mail:preview"]
+run = "bun run --cwd web dev"

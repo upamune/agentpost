@@ -45,6 +45,20 @@ This is the **per-site alias** use case familiar from DuckDuckGo Email Protectio
 
 [Explore the interactive example](https://upamune.github.io/agentpost/#workflow) · [Security checks](docs/security-checks.md)
 
+## Open the mail UI
+
+Run `mise run dev` and open [the local inbox](http://127.0.0.1:8787/mail/), or visit `/mail/` on your own Worker. The public shell starts with demo data. Demo sends stay in the tab. Choose **Demo → Connect** on a trusted origin to use the same Worker's API. Enter an admin token, an inbox token with its inbox ID, or leave the token empty for an existing Cloudflare Access session. Reload to clear the in-memory token and return to the demo. This does not sign you out of Access.
+
+Read and search loaded mail, download received files, and compose or reply in plain text. The UI loads up to eight addresses at a time and 25 messages per address per request. Open a message to load its body. HTML-only mail appears as source text. Read status, stars, archive, trash and drafts last only in this tab. **Outbox** shows request status. Provider acceptance does not confirm delivery. Check an unknown outcome before sending again.
+
+The address list shows the name before `@` and wraps long names. Message details and the sender field show the full address. On foldable screens, opening the device keeps the selected message and any draft in place. At widths of 680–1,100 CSS pixels, the message list and reader appear side by side.
+
+Right-click a message in either list or long-press it on a touch screen. The menu shows the available actions and their keys. Press a displayed key to act directly. Opening the menu on a checked row targets the whole selection. Opening it on an unchecked row targets only that message.
+
+Press `?` outside text fields to search keyboard shortcuts. Open the command menu with `⌘ K` on Mac or `Ctrl K` elsewhere to run an action or jump to a folder. Move with `J` and `K`, open with `Enter`, select with `X`, and archive with `E`. Actions apply to checked messages first, then to the focused or open message. Hover over toolbar icons to see their keys.
+
+The React and TypeScript UI lives in `web/`. Vite+ builds `public/mail/` before local Worker startup, dry runs and deployment. Run `mise run mail:preview` for [live editing with local fixtures](http://127.0.0.1:8792/mail/?data=worst) without a Worker API, or `mise run test:web` to run the UI tests.
+
 ## Install the CLI and MCP client
 
 ```sh
@@ -276,7 +290,7 @@ Administrators can run `mise exec -- bun run cli domain check`, `GET /v1/domain/
 | Retention         | Mail and events retained indefinitely; no automatic deletion                       |
 | Events            | At-least-once; consumers deduplicate by `eventId`                                  |
 | Authentication    | Token, Cloudflare Access MCP OAuth, or both                                        |
-| Interfaces        | API, CLI, MCP; no Web UI, IMAP, or client-facing SMTP server                       |
+| Interfaces        | API, CLI, MCP and mail UI. No IMAP or client-facing SMTP server                    |
 
 See the [adversarial security audit](docs/security-audit.md) for demonstrated findings, fixes, and remaining verification scope.
 

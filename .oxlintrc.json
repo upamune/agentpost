@@ -1,5 +1,11 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "categories": { "correctness": "error" },
-  "ignorePatterns": [".agents/**", ".claude/**", "worker-configuration.d.ts", "dist/**"]
+  "ignorePatterns": [
+    "public/mail/**",
+    ".agents/**",
+    ".claude/**",
+    "worker-configuration.d.ts",
+    "dist/**"
+  ]
 }
