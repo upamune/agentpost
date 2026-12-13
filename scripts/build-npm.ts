@@ -27,23 +27,26 @@ const external = Object.values(result.metafile.outputs).flatMap((output) => outp
 if (external.some((item) => !isBuiltin(item.path)))
   throw new Error("npm CLI must have no external runtime dependencies");
 
-const bundled = new Set(
-  Object.keys(result.metafile.inputs)
-    .filter((path) => path.includes("node_modules/"))
-    .map((path) => path.split("node_modules/").at(-1)!)
-    .map((path) =>
-      path
-        .split("/")
-        .slice(0, path.startsWith("@") ? 2 : 1)
-        .join("/"),
-    ),
-);
+// Bun workspaces may install a transitive dependency outside the root node_modules.
+const bundled = new Map<string, string>();
+for (const input of Object.keys(result.metafile.inputs)) {
+  const marker = "node_modules/";
+  const index = input.lastIndexOf(marker);
+  if (index < 0) continue;
+  const prefix = input.slice(0, index + marker.length);
+  const path = input.slice(prefix.length);
+  const name = path
+    .split("/")
+    .slice(0, path.startsWith("@") ? 2 : 1)
+    .join("/");
+  bundled.set(prefix + name, name);
+}
 const reviewed = ["@modelcontextprotocol/core", "@modelcontextprotocol/server", "zod"];
-if ([...bundled].some((name) => !reviewed.includes(name)))
+if ([...bundled.values()].some((name) => !reviewed.includes(name)))
   throw new Error("Review the license of newly bundled dependencies before publishing");
 let license = await readFile("LICENSE", "utf8");
-for (const name of [...bundled].sort()) {
-  const text = await readFile(join("node_modules", name, "LICENSE"), "utf8");
+for (const [path, name] of [...bundled].sort((a, b) => a[1].localeCompare(b[1]))) {
+  const text = await readFile(join(path, "LICENSE"), "utf8");
   license += `\n\nBundled dependency: ${name}\n\n${text}`;
 }
 const cli = (await result.outputs[0]!.text()).replace(/^#![^\n]*\n/, "");

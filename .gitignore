@@ -83,3 +83,6 @@ yarn-error.log*
 *.private-key.pem
 .verification/
 .complexity/
+
+# Vite+ build served by Workers Static Assets
+/public/mail/

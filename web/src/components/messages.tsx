@@ -1,0 +1,220 @@
+import { useEffect, useRef } from "react";
+import { FileText, Paperclip, Reply } from "lucide-react";
+import { Button } from "./ui/button";
+import { Avatar, Flag, Status } from "./controls";
+import { sender, subjectText, type Mail } from "@/mail/model";
+import { shortAddress, timestamp, localPart } from "@/mail/format";
+import { cn } from "@/lib/utils";
+
+export function Row({
+  item,
+  checked,
+  select,
+  star,
+  open,
+}: {
+  item: Mail;
+  checked: boolean;
+  select: () => void;
+  star: () => void;
+  open: () => void;
+}) {
+  const subject = subjectText(item.subject);
+  const preview = item.text?.trim().slice(0, 180);
+  return (
+    <div
+      className={cn(
+        "mail-row",
+        item.read ? "bg-[#f9fafe]" : "unread bg-white",
+        checked && "selected",
+      )}
+    >
+      {item.folder === "Drafts" ? (
+        <FileText className="size-5 text-slate-500" />
+      ) : (
+        <>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={checked}
+              aria-label={"Select " + subject}
+              onChange={select}
+            />
+          </label>
+          <div className="flag">
+            <Flag item={item} toggle={star} />
+          </div>
+        </>
+      )}
+      <button className="open" onClick={open}>
+        <Avatar item={item} />
+        <bdi className="sender truncate font-medium" title={sender(item)}>
+          {sender(item)}
+        </bdi>
+        <span className="summary truncate">
+          <Status item={item} />
+          <bdi className="subject">{subject}</bdi>
+          {preview && <bdi className="preview truncate text-slate-500">{preview}</bdi>}
+        </span>
+        <span className="clip w-4 text-slate-500">
+          {item.files.length > 0 && <Paperclip className="size-4" />}
+        </span>
+        <span
+          className="tag tint truncate rounded-md px-2 text-[11.5px] leading-[21px] font-medium"
+          data-color={item.box.color}
+          title={item.box.address}
+        >
+          <span className="min-[1101px]:hidden">{shortAddress(item.box.address, 10)}</span>
+          <span className="max-[1101px]:hidden">{shortAddress(item.box.address, 22)}</span>
+        </span>
+        <time title={new Date(item.date).toLocaleString("en-US")}>{timestamp(item.date)}</time>
+      </button>
+    </div>
+  );
+}
+
+interface ReaderProps {
+  item: Mail;
+  visible: Mail[];
+  live: boolean;
+  loading: boolean;
+  error: Error | null;
+  retry: () => void;
+  star: () => void;
+  open: (item: Mail) => void;
+  reply: () => void;
+  download: (index?: number) => void;
+}
+export function Reader({
+  item,
+  visible,
+  live,
+  loading,
+  error,
+  retry,
+  star,
+  open,
+  reply,
+  download,
+}: ReaderProps) {
+  const outbound = item.folder === "Outbox";
+  const reader = useRef<HTMLElement>(null);
+  const selected = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (reader.current) reader.current.scrollTop = 0;
+    selected.current?.scrollIntoView?.({ block: "nearest" });
+  }, [item.id]);
+  return (
+    <div className="reading min-h-0 flex-1">
+      <nav
+        aria-label="Messages on this page"
+        className="siblings hidden overflow-auto overscroll-contain border-r bg-slate-50 p-2"
+      >
+        {visible.map((sibling) => (
+          <button
+            key={sibling.id}
+            ref={sibling.id === item.id ? selected : null}
+            onClick={() => open(sibling)}
+            aria-current={item.id === sibling.id ? "true" : undefined}
+            className="mb-1 flex w-full flex-col gap-1 rounded-[10px] px-3 py-3 text-left text-[13px] hover:bg-slate-100 aria-current:bg-blue-100 aria-current:text-blue-700"
+          >
+            <bdi className="w-full truncate text-sm font-semibold">{sender(sibling)}</bdi>
+            <bdi className="w-full truncate">{subjectText(sibling.subject)}</bdi>
+            <bdi
+              className="w-full text-xs wrap-anywhere text-slate-600"
+              title={sibling.box.address}
+            >
+              {localPart(sibling.box.address)}
+            </bdi>
+          </button>
+        ))}
+      </nav>
+      <article
+        className="min-w-0 overflow-auto overscroll-contain p-4 wrap-anywhere sm:p-6 lg:p-8"
+        ref={reader}
+      >
+        <div className="mx-auto max-w-4xl">
+          <div className="flex items-start justify-between gap-2">
+            <h1
+              dir="auto"
+              className="text-xl leading-snug font-semibold tracking-tight lg:text-2xl"
+            >
+              {subjectText(item.subject)}
+            </h1>
+            <Flag item={item} toggle={star} />
+          </div>
+          <div className="my-5 grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 text-[13px] text-slate-500">
+            <Avatar item={item} />
+            <div>
+              <bdi className="text-sm font-semibold text-slate-900">
+                {outbound ? item.from : sender(item)}
+              </bdi>
+              {!outbound && item.name && item.from && <span> &lt;{item.from}&gt;</span>}
+              <div>to {item.to || item.box.address}</div>
+            </div>
+            <time className="col-start-2 text-xs">
+              {new Date(item.date).toLocaleString("en-US")}
+            </time>
+          </div>
+          {loading ? (
+            <p role="status">Loading message…</p>
+          ) : error ? (
+            <div role="alert">
+              {error.message}{" "}
+              <Button variant="outline" onClick={retry}>
+                Try again
+              </Button>
+            </div>
+          ) : (
+            <>
+              <Status item={item} />
+              {outbound && (
+                <p className="mt-2 text-xs text-slate-500">Idempotency key · {item.key}</p>
+              )}
+              {item.status === "unknown" && (
+                <p className="my-3 text-amber-900">
+                  Check the provider records before retrying. This message may already have been
+                  accepted.
+                </p>
+              )}
+              <div className="my-6 text-[15px] leading-relaxed whitespace-pre-wrap" dir="auto">
+                {item.status === "failed" && !outbound
+                  ? "Message parsing failed."
+                  : (item.text ?? "Message is still being processed.")}
+              </div>
+              {item.files.map((file) => (
+                <Button
+                  key={file.index}
+                  variant="outline"
+                  className="mr-2 mb-2 h-auto min-h-11 max-w-full text-left whitespace-normal"
+                  onClick={() => download(file.index)}
+                >
+                  <Paperclip />
+                  {file.filename || "Attachment"}
+                </Button>
+              ))}
+              {!outbound && (
+                <footer className="mt-6 flex flex-wrap gap-3">
+                  <Button
+                    variant="outline"
+                    className="h-11 px-4"
+                    onClick={reply}
+                    disabled={item.status !== "ready" || !(item.replyTo || item.from)}
+                  >
+                    <Reply />
+                    Reply
+                  </Button>
+                  {live && (
+                    <Button variant="ghost" className="h-11" onClick={() => download()}>
+                      Download original
+                    </Button>
+                  )}
+                </footer>
+              )}
+            </>
+          )}
+        </div>
+      </article>
+    </div>
+  );
+}

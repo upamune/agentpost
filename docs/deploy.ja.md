@@ -120,6 +120,8 @@ mise run ci
 mise exec -- bun run deploy
 ```
 
+`bun run deploy` は `/mail/` で公開するメール画面もビルドします。Wrangler から直接バージョンをアップロードする場合は、事前に `mise exec -- bun run build:web` を実行してください。表示テスト用データの切り替えはローカルの Vite+ サーバーだけで使えます。
+
 `wrangler.jsonc`の`AGENTPOST_INBOX_COORDINATOR`バインディングと`InboxCoordinator`のSQLite migrationもデプロイで作成される。名前付き環境を使う場合は、このバインディングも明示する。既存環境からの更新・復元時は[同期基盤の前提](operations.ja.md#同期基盤の前提)を確認する。
 
 コマンドが返すWorker URLを`AGENTPOST_API_URL`に使う。CIには実メール送信や自動デプロイを含めていない。

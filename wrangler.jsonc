@@ -2,6 +2,10 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "agentpost",
   "main": "src/index.ts",
+  "assets": {
+    "directory": "./public",
+    "run_worker_first": ["/*", "!/mail", "!/mail/*"],
+  },
   "compatibility_date": "2026-10-24",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,

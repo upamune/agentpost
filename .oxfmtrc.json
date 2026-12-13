@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
   "ignorePatterns": [
+    "public/mail/**",
     ".agents/**",
     ".claude/**",
     "worker-configuration.d.ts",

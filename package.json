@@ -13,17 +13,22 @@
   "bin": {
     "agentpost": "./src/cli.ts"
   },
+  "workspaces": [
+    "web"
+  ],
   "type": "module",
   "scripts": {
     "setup:local": "bun run scripts/setup-local.ts",
-    "dev": "wrangler dev",
-    "build": "wrangler deploy --dry-run --outdir dist",
+    "dev": "bun run build:web && wrangler dev",
+    "build:web": "bun run --cwd web build",
+    "test:web": "bun run --cwd web test",
+    "build": "bun run build:web && wrangler deploy --dry-run --outdir dist",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "lint": "oxlint",
     "knip": "knip",
-    "typecheck": "tsc --noEmit",
-    "test": "bun run test:worker && bun run test:bun",
+    "typecheck": "tsc --noEmit && bun run --cwd web typecheck",
+    "test": "bun run test:worker && bun run test:bun && bun run test:web",
     "test:bun": "bun test ./test/client.bun.ts ./test/adversarial-client.bun.ts ./test/security-workflows.bun.ts ./test/release.bun.ts ./test/release-workflow.bun.ts ./test/formal-runner.bun.ts ./test/complexity.bun.ts ./test/refactor-contracts.bun.ts ./test/executables.bun.ts ./test/npm.bun.ts ./test/idempotency.bun.ts ./test/client-webhooks.bun.ts ./test/client-forwarding.bun.ts ./test/client-inbox-metadata.bun.ts",
     "test:worker": "vitest run",
     "fuzz": "bun test ./test/security.fuzz.ts",
@@ -31,7 +36,7 @@
     "smoke:local": "bun run scripts/local-smoke.ts",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "deploy:check": "bun run scripts/deploy-check.ts",
-    "deploy": "bun run deploy:check && wrangler deploy",
+    "deploy": "bun run deploy:check && bun run build:web && wrangler deploy",
     "cli": "bun run src/cli.ts"
   },
   "dependencies": {

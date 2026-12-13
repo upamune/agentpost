@@ -1,0 +1,450 @@
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { useHotkeys, useMediaQuery, useTimeout } from "@mantine/hooks";
+import { Inbox } from "lucide-react";
+import { Header, Sidebar } from "./components/navigation";
+import { Toolbar } from "./components/toolbar";
+import { Reader, Row } from "./components/messages";
+import type { Panel } from "./components/panels";
+import { localPart } from "./mail/format";
+import { Button } from "./components/ui/button";
+import {
+  draftFor,
+  filterMail,
+  subjectText,
+  type Mail,
+  type Draft,
+  type Folder,
+  type Flags,
+  type Mailbox,
+} from "./mail/model";
+import { useMailbox, type Session } from "./mail/use-mailbox";
+import { cn } from "./lib/utils";
+
+const Editor = lazy(async () => ({ default: (await import("./components/editor")).Editor }));
+const Panels = lazy(async () => ({ default: (await import("./components/panels")).Panels }));
+
+interface Props {
+  sample: Mailbox;
+  session?: Session;
+  connect: (session: Session) => void;
+}
+export function App({ sample }: { sample: Mailbox }) {
+  const [session, connect] = useState<Session>();
+  return (
+    <Account key={session ? "live" : "demo"} session={session} connect={connect} sample={sample} />
+  );
+}
+function Account(props: Props) {
+  // Credentials and the query cache share one lifetime. Neither goes into a URL or storage.
+  const [client] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            retry: false,
+            refetchOnWindowFocus: false,
+            staleTime: Infinity,
+            networkMode: "always",
+          },
+          mutations: { retry: false, networkMode: "always" },
+        },
+      }),
+  );
+  return (
+    <QueryClientProvider client={client}>
+      <Workspace {...props} />
+    </QueryClientProvider>
+  );
+}
+
+function Workspace({ sample, session, connect }: Props) {
+  const { folder = "Inbox", address, message } = useSearch({ from: "/" });
+  const navigate = useNavigate({ from: "/" });
+  const store = useMailbox(sample, session, folder, message);
+  const [preferences, setPreferences] = useState({ compact: false, size: 25 });
+  const [panel, show] = useState<Panel>();
+  const [draft, edit] = useState<Draft>();
+  const [notice, setNotice] = useState("");
+  const { start } = useTimeout(() => setNotice(""), 4000);
+  function notify(text: string) {
+    setNotice(text);
+    start();
+  }
+  const [selection, select] = useState<string[]>([]);
+  const [unread, setUnread] = useState(false);
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(0);
+  const [drawer, setDrawer] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const mobile = useMediaQuery("(max-width: 1000px)");
+  const search = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const scroll = useRef(0);
+  const [order, setOrder] = useState<string[]>([]);
+  const box = store.boxes.find((entry) => entry.id === address);
+  const items = folder === "Drafts" ? store.drafts : store.mail;
+  const current = message ? store.mail.find((item) => item.id === message) : undefined;
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const filtered =
+    current && order.includes(current.id)
+      ? order.flatMap((id) => byId.get(id) ?? [])
+      : filterMail(items, folder, address, unread, query);
+  const currentIndex = current ? filtered.findIndex((item) => item.id === current.id) : -1;
+  const { size, compact } = preferences;
+  const first =
+    (currentIndex >= 0
+      ? Math.floor(currentIndex / size)
+      : Math.min(page, Math.max(0, Math.ceil(filtered.length / size) - 1))) * size;
+  const visible = filtered.slice(first, first + size);
+  const targets = current ? [current] : visible.filter((item) => selection.includes(item.id));
+  const starred = targets.every((item) => item.star);
+  const title = box ? (folder === "Inbox" ? "" : folder + " · ") + localPart(box.address) : folder;
+  const pending = store.source.isFetching || store.addresses.isFetching;
+  const error = store.source.error ?? store.addresses.error;
+  const canReply =
+    current?.status === "ready" &&
+    !!(current.replyTo || current.from) &&
+    !store.details.isFetching &&
+    !store.details.error;
+  useEffect(() => {
+    setDrawer(false);
+  }, [mobile]);
+  useEffect(() => {
+    document.title = (current ? subjectText(current.subject) : title) + " · agentpost";
+  }, [current?.subject, title, message]);
+  useEffect(() => {
+    select([]);
+    if (!message && list.current) list.current.scrollTop = scroll.current;
+  }, [message, folder, address]);
+
+  function route(next: Folder, id?: string, mailId?: string, replace = false) {
+    void navigate({ to: "/", search: { folder: next, address: id, message: mailId }, replace });
+  }
+  function reset() {
+    setOrder([]);
+    select([]);
+    setPage(0);
+    scroll.current = 0;
+    if (list.current) list.current.scrollTop = 0;
+  }
+  function go(next: Folder, id?: string) {
+    reset();
+    setDrawer(false);
+    setQuery("");
+    setUnread(false);
+    route(next, id);
+  }
+  function filter(text: string, id?: string) {
+    reset();
+    setQuery(text);
+    show(undefined);
+    if (message || id !== address) route(folder, id, undefined, true);
+  }
+  function open(item: Mail) {
+    if (item.folder === "Drafts") {
+      edit(store.drafts.find((entry) => entry.id === item.id));
+      return;
+    }
+    if (!current) {
+      scroll.current = list.current?.scrollTop ?? 0;
+      setOrder(filtered.map((entry) => entry.id));
+    }
+    store.update([item], { read: true });
+    route(folder, address, item.id, !!current);
+  }
+  function back() {
+    if (currentIndex >= 0) setPage(Math.floor(currentIndex / size));
+    route(folder, address, undefined, true);
+  }
+  function step(delta: number) {
+    if (current) {
+      const next = filtered[currentIndex + delta];
+      if (next) open(next);
+      return;
+    }
+    select([]);
+    setPage(first / size + delta);
+    if (list.current) list.current.scrollTop = 0;
+  }
+  function write(reply?: Mail) {
+    const from = reply?.box ?? box ?? store.boxes[0];
+    if (!from) return;
+    setDrawer(false);
+    edit(draftFor(from, reply));
+  }
+  function change(patch: Partial<Flags>) {
+    store.update(targets, patch);
+    select([]);
+    show(undefined);
+    if (current && patch.star === undefined) back();
+    if (patch.folder) notify("Moved to " + patch.folder + " in this tab");
+  }
+  async function download(index?: number) {
+    if (!current) return;
+    try {
+      const blob = store.api
+        ? await store.api.download(current, index)
+        : new Blob([current.text ?? ""], { type: "text/plain" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download =
+        index === undefined
+          ? current.id + ".eml"
+          : current.files.find((file) => file.index === index)?.filename || "attachment";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    } catch {
+      notify("Could not download this file.");
+    }
+  }
+  const modal = !!panel || !!draft;
+  useHotkeys(
+    modal
+      ? []
+      : [
+          [
+            "/",
+            () => {
+              setDrawer(false);
+              requestAnimationFrame(() => search.current?.focus());
+            },
+          ],
+          ["c", () => write()],
+          [
+            "r",
+            () => {
+              if (canReply) write(current);
+            },
+          ],
+          [
+            "Escape",
+            () => {
+              if (drawer) setDrawer(false);
+              else if (current) back();
+              else select([]);
+            },
+          ],
+        ],
+  );
+  const noMail = !store.boxes.length
+    ? "No active addresses"
+    : query.trim()
+      ? "No matching mail"
+      : unread
+        ? "No unread mail"
+        : "No messages here";
+  const empty = !pending && !error && !visible.length;
+  return (
+    <div
+      className={cn(
+        "workspace",
+        drawer && "drawer",
+        collapsed && "collapsed",
+        compact && "compact",
+        (current || targets.length > 0) && "hide-compose",
+      )}
+    >
+      <Header
+        drawer={drawer}
+        connected={!!session}
+        boxes={store.boxes}
+        show={show}
+        search={search}
+        query={query}
+        onSearch={(text) => filter(text, address)}
+        menu={() => (mobile ? setDrawer(!drawer) : setCollapsed(!collapsed))}
+      />
+      <Sidebar
+        drawer={drawer}
+        folder={folder}
+        address={address}
+        boxes={store.boxes}
+        mail={store.mail}
+        drafts={store.drafts.length}
+        canCreate={store.api?.canCreate ?? true}
+        show={show}
+        go={go}
+        compose={() => write()}
+        close={() => setDrawer(false)}
+        more={store.addresses.hasNextPage ? () => void store.addresses.fetchNextPage() : undefined}
+      />
+      <main
+        inert={drawer}
+        className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-[18px] border bg-white shadow-xs"
+      >
+        <Toolbar
+          title={title}
+          folder={folder}
+          current={current}
+          targets={targets}
+          visible={visible}
+          unread={unread}
+          start={current ? Math.max(0, currentIndex) : first}
+          total={filtered.length}
+          unreadCount={filtered.filter((item) => !item.read).length}
+          step={step}
+          back={back}
+          change={change}
+          more={() => show("more")}
+          selectAll={() =>
+            select(targets.length === visible.length ? [] : visible.map((item) => item.id))
+          }
+          refresh={async () => {
+            reset();
+            if (store.api) {
+              const result = await store.addresses.refetch();
+              if (result.isError) return;
+              if (store.boxes.length && (await store.source.refetch()).isError) return;
+            }
+            notify("Mail refreshed");
+          }}
+          setUnread={(value) => {
+            reset();
+            setUnread(value);
+          }}
+        />
+        {current ? (
+          <Reader
+            item={current}
+            visible={visible}
+            live={!!session}
+            loading={store.details.isFetching}
+            error={store.details.error}
+            retry={() => void store.details.refetch()}
+            download={download}
+            star={() => change({ star: !current.star })}
+            open={open}
+            reply={() => write(current)}
+          />
+        ) : (
+          <div
+            ref={list}
+            className="messages min-h-0 flex-1 overflow-auto overscroll-contain"
+            aria-busy={pending}
+          >
+            {error && (
+              <p role="alert" className="flex items-center justify-center gap-2 p-3 text-red-700">
+                {error.message}
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    void (store.addresses.error
+                      ? store.addresses.refetch()
+                      : store.source.refetch())
+                  }
+                >
+                  Try again
+                </Button>
+              </p>
+            )}
+            {empty && (
+              <div className="my-20 grid justify-items-center gap-4 text-slate-500">
+                <Inbox className="size-10" />
+                {noMail}
+                {!store.boxes.length && store.api?.canCreate && (
+                  <Button variant="outline" className="h-11" onClick={() => show("add")}>
+                    Create address
+                  </Button>
+                )}
+              </div>
+            )}
+            {visible.map((item) => (
+              <Row
+                key={item.id}
+                item={item}
+                checked={selection.includes(item.id)}
+                select={() =>
+                  select((prev) =>
+                    prev.includes(item.id)
+                      ? prev.filter((id) => id !== item.id)
+                      : [...prev, item.id],
+                  )
+                }
+                star={() => store.update([item], { star: !item.star })}
+                open={() => open(item)}
+              />
+            ))}
+            {pending && (
+              <p role="status" className="p-4 text-center text-slate-500">
+                Loading mail…
+              </p>
+            )}
+            {folder !== "Drafts" &&
+              store.source.hasNextPage &&
+              first + visible.length >= filtered.length && (
+                <Button
+                  variant="ghost"
+                  className="mx-auto my-5 flex text-primary"
+                  disabled={pending}
+                  onClick={() => void store.source.fetchNextPage()}
+                >
+                  Load older mail
+                </Button>
+              )}
+          </div>
+        )}
+      </main>
+      <Suspense
+        fallback={
+          <p role="status" className="fixed bottom-4 left-4 rounded bg-white p-2">
+            Opening…
+          </p>
+        }
+      >
+        {panel && (
+          <Panels
+            key={typeof panel === "string" ? panel : panel.title}
+            panel={panel}
+            show={show}
+            store={store}
+            preferences={preferences}
+            save={(prefs) => {
+              setPreferences(prefs);
+              setPage(0);
+              show(undefined);
+            }}
+            connect={(next) => {
+              route("Inbox", undefined, undefined, true);
+              connect(next);
+            }}
+            query={query}
+            address={address}
+            filter={filter}
+            star={targets.length ? () => change({ star: !starred }) : undefined}
+            starred={starred}
+            created={(id) => {
+              go("Inbox", id);
+              notify("Address created");
+            }}
+          />
+        )}
+        {draft && (
+          <Editor
+            draft={draft}
+            store={store}
+            close={(text, key) => {
+              edit(undefined);
+              if (key)
+                show({
+                  title: "Check Outbox",
+                  message:
+                    "Outcome uncertain. Check Outbox before sending again. Idempotency key: " + key,
+                });
+              else notify(text);
+            }}
+          />
+        )}
+      </Suspense>
+      {notice && !drawer && (
+        <div
+          role="status"
+          className="toast pointer-events-none fixed bottom-6 left-1/2 z-40 w-max max-w-[90vw] -translate-x-1/2 rounded-xl bg-slate-900 px-5 py-3 text-sm text-white shadow-lg max-lg:bottom-24"
+        >
+          {notice}
+        </div>
+      )}
+    </div>
+  );
+}
