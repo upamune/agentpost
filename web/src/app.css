@@ -84,7 +84,7 @@
     scale: 0.97;
   }
   kbd {
-    @apply inline-grid min-h-[22px] min-w-[22px] place-items-center rounded border bg-slate-50 px-1 font-sans text-xs text-slate-500;
+    @apply shrink-0 whitespace-pre font-sans text-[12px] font-normal tabular-nums opacity-80;
   }
   select {
     @apply h-11 min-w-0 rounded-lg border bg-white px-2 text-sm;
@@ -622,4 +622,83 @@ main {
 .keyboard *::after {
   animation: none !important;
   transition: none !important;
+}
+
+.sidebar kbd,
+.panel button kbd {
+  margin-left: auto;
+}
+.panel button:has(kbd) {
+  justify-content: flex-start;
+}
+.mail-row.focused {
+  box-shadow: inset 3px 0 var(--primary);
+}
+.mail-row.focused:not(.selected) {
+  background: #f0f5ff;
+}
+.mail-row.focused .open:focus-visible {
+  outline: none;
+}
+.messages {
+  scroll-padding-block: 6px;
+}
+@media (max-width: 1000px) {
+  .messages {
+    scroll-padding-bottom: 85px;
+  }
+}
+[data-slot="dialog-content"].command-panel {
+  width: min(540px, 94vw);
+  max-width: none;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  padding: clamp(14px, 4vw, 20px);
+  overflow-wrap: anywhere;
+  height: min(570px, 91dvh);
+  gap: 12px;
+}
+.command-panel [data-slot="dialog-close"] {
+  width: 44px;
+  height: 44px;
+  top: 4px;
+  right: 4px;
+}
+.command-panel [data-slot="dialog-title"] {
+  padding-right: 36px;
+  line-height: 1.2;
+}
+.command-panel input {
+  min-height: 32px;
+}
+.command-row {
+  @apply flex min-h-10 items-center justify-between gap-4 rounded-md px-2 py-2 wrap-anywhere;
+}
+.command-row kbd {
+  color: #475569;
+  opacity: 1;
+  font-size: 0.8125rem;
+  max-width: 48%;
+  white-space: normal;
+  text-align: right;
+}
+.command-row[role="option"] {
+  cursor: pointer;
+}
+.command-row[aria-selected="true"] {
+  @apply bg-blue-50 text-blue-800;
+}
+@media (pointer: coarse) {
+  .command-row {
+    min-height: 44px;
+  }
+}
+@media (max-height: 420px) {
+  [data-slot="dialog-content"].command-panel {
+    gap: 6px;
+    padding: 14px;
+  }
+  .command-panel .command-guide {
+    display: none;
+  }
 }

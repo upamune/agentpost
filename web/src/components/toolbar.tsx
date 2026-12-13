@@ -16,6 +16,7 @@ interface Props {
   folder: Folder;
   current?: Mail;
   targets: Mail[];
+  actionable: Mail[];
   visible: Mail[];
   unread: boolean;
   start: number;
@@ -34,6 +35,7 @@ export function Toolbar({
   folder,
   current,
   targets,
+  actionable,
   visible,
   unread,
   start,
@@ -47,14 +49,15 @@ export function Toolbar({
   more,
   setUnread,
 }: Props) {
-  const restore = targets.length
-    ? targets.every((item) => item.folder === "Archive" || item.folder === "Trash")
+  const restore = actionable.length
+    ? actionable.every((item) => item.folder === "Archive" || item.folder === "Trash")
     : folder === "Archive" || folder === "Trash";
-  const read = targets.some((item) => !item.read);
+  const read = actionable.some((item) => !item.read);
   const empty = targets.length === 0;
-  const actions = folder !== "Outbox" && !targets.some((item) => item.folder === "Outbox");
+  const actions = folder !== "Outbox" && !actionable.some((item) => item.folder === "Outbox");
   const pager = (
     <Pager
+      reading={!!current}
       first={start}
       last={current ? start + 1 : start + visible.length}
       total={total}
@@ -87,12 +90,13 @@ export function Toolbar({
       {folder !== "Drafts" && (
         <div className="tools flex min-h-[55px] items-center gap-1 max-sm:min-h-12 max-sm:gap-0">
           {current ? (
-            <Tool icon={ArrowLeft} label="Back to list" onClick={back} />
+            <Tool icon={ArrowLeft} label="Back to list" shortcut="escape" onClick={back} />
           ) : (
             <>
               <label className="check">
                 <input
                   aria-label="Select page"
+                  aria-keyshortcuts="Meta+A Control+A"
                   type="checkbox"
                   checked={!empty && targets.length === visible.length}
                   disabled={!visible.length}
@@ -102,30 +106,33 @@ export function Toolbar({
                   onChange={selectAll}
                 />
               </label>
-              <Tool icon={RefreshCw} label="Refresh" onClick={refresh} />
+              <Tool icon={RefreshCw} label="Refresh" shortcut="refresh" onClick={refresh} />
             </>
           )}
           {actions && (
-            <div className={empty ? "actions max-[1001px]:hidden" : "actions"}>
+            <div className={!actionable.length ? "actions max-[1001px]:hidden" : "actions"}>
               <i className="mx-2 h-5 w-px bg-slate-200 max-sm:hidden" />
               <Tool
                 icon={restore ? Undo2 : Archive}
+                shortcut="archive"
                 label={restore ? "Move to inbox" : "Archive"}
-                disabled={empty}
+                disabled={!actionable.length}
                 onClick={() => change({ folder: restore ? "Inbox" : "Archive" })}
               />
               {(current?.folder ?? folder) !== "Trash" && (
                 <Tool
                   icon={Trash2}
                   label="Move to trash"
-                  disabled={empty}
+                  shortcut="trash"
+                  disabled={!actionable.length}
                   onClick={() => change({ folder: "Trash" })}
                 />
               )}
               <Tool
                 icon={read ? MailOpen : Envelope}
+                shortcut="read"
                 label={read ? "Mark as read" : "Mark as unread"}
-                disabled={empty}
+                disabled={!actionable.length}
                 onClick={() => change({ read })}
               />
             </div>
@@ -136,7 +143,8 @@ export function Toolbar({
             : folder !== "Outbox" && (
                 <div
                   className={
-                    "tabs ml-auto flex self-stretch " + (!empty ? "max-[1001px]:hidden" : "")
+                    "tabs ml-auto flex self-stretch " +
+                    (actionable.length ? "max-[1001px]:hidden" : "")
                   }
                 >
                   <button aria-pressed={!unread} onClick={() => setUnread(false)}>

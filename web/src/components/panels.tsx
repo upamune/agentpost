@@ -1,5 +1,9 @@
 import { useState, type ReactNode } from "react";
-import { Keyboard, Settings, Star } from "lucide-react";
+import { CommandList } from "./command-list";
+import { KeyHint } from "./shortcut-hint";
+import type { Actions } from "@/mail/shortcuts";
+import type { Folder } from "@/mail/model";
+import { Command, Keyboard, Settings, Star } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
 import { Input } from "./ui/input";
 import { Button } from "./ui/button";
@@ -14,6 +18,7 @@ export type Panel =
   | "filter"
   | "settings"
   | "shortcuts"
+  | "commands"
   | "more"
   | { title: string; message: string; secret?: string; inbox?: string };
 interface Preferences {
@@ -30,6 +35,8 @@ interface Props {
   query: string;
   address?: string;
   filter: (query: string, address?: string) => void;
+  actions: Actions;
+  go: (folder: Folder) => void;
   star?: () => void;
   starred: boolean;
   created: (id: string) => void;
@@ -84,12 +91,14 @@ const titles = {
   account: "Connect to agentpost",
   settings: "Settings",
   shortcuts: "Keyboard shortcuts",
+  commands: "Command menu",
   add: "Create address",
   filter: "Search filters",
   more: "More actions",
 };
 export function Panels(props: Props) {
   const { panel, show, store } = props;
+  const isList = panel === "commands" || panel === "shortcuts";
   const connection = useMutation({
     mutationFn: async ({ token, inbox }: Fields) => {
       const api = mailApi({ token, inbox });
@@ -113,8 +122,14 @@ export function Panels(props: Props) {
       }}
     >
       <DialogContent
-        className="panel max-h-[94dvh] overflow-auto rounded-2xl p-5 sm:max-w-[430px]"
-        initialFocus={false}
+        className={
+          isList
+            ? "command-panel rounded-2xl p-5"
+            : "panel max-h-[94dvh] overflow-auto rounded-2xl p-5 sm:max-w-[430px]"
+        }
+        initialFocus={
+          isList ? () => document.querySelector<HTMLInputElement>("[data-command-search]") : false
+        }
       >
         <DialogTitle className="pr-8">{title}</DialogTitle>
         <PanelBody {...props} login={connection.mutateAsync} />
@@ -135,6 +150,8 @@ function PanelBody({
   created,
   star,
   starred,
+  actions,
+  go,
 }: Props & { login: (fields: Fields) => Promise<void> }) {
   switch (panel) {
     case "account":
@@ -276,34 +293,30 @@ function PanelBody({
             <Button variant="ghost" onClick={star}>
               <Star />
               {starred ? "Remove stars" : "Add stars"}
+              <KeyHint id="star" />
             </Button>
           )}
+          <Button variant="ghost" onClick={() => show("commands")}>
+            <Command />
+            Command menu
+            <KeyHint id="commands" />
+          </Button>
           <Button variant="ghost" onClick={() => show("settings")}>
             <Settings />
             Settings
+            <KeyHint id="settings" />
           </Button>
           <Button variant="ghost" onClick={() => show("shortcuts")}>
             <Keyboard />
             Keyboard shortcuts
+            <KeyHint id="shortcuts" />
           </Button>
         </>
       );
     case "shortcuts":
+    case "commands":
       return (
-        <>
-          <p>
-            <kbd>/</kbd> Search mail
-          </p>
-          <p>
-            <kbd>C</kbd> Compose
-          </p>
-          <p>
-            <kbd>R</kbd> Reply to open message
-          </p>
-          <p>
-            <kbd>Esc</kbd> Back or close
-          </p>
-        </>
+        <CommandList help={panel === "shortcuts"} actions={actions} go={go} close={() => show()} />
       );
     default:
       return (

@@ -19,6 +19,8 @@ import logo from "../../../assets/brand/svg/logo.svg";
 import { folders, number, type Box, type Folder, type Mail } from "@/mail/model";
 import { localPart } from "@/mail/format";
 import { Button } from "./ui/button";
+import { KeyHint, ShortcutHint } from "./shortcut-hint";
+import { ariaKeys } from "@/mail/shortcuts";
 import { Tool } from "./controls";
 import type { Panel } from "./panels";
 import type { RefObject } from "react";
@@ -30,6 +32,7 @@ interface HeaderProps {
   boxes: Box[];
   show: (panel: Panel) => void;
   menu: () => void;
+  enterList: () => void;
   search: RefObject<HTMLInputElement | null>;
   query: string;
   onSearch: (query: string) => void;
@@ -41,6 +44,7 @@ export function Header({
   show,
   menu,
   search,
+  enterList,
   query,
   onSearch,
 }: HeaderProps) {
@@ -55,6 +59,16 @@ export function Header({
         <input
           ref={search}
           type="search"
+          aria-keyshortcuts={ariaKeys("search")}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+            if (event.key === "Escape" || event.key === "Enter" || event.key === "ArrowDown") {
+              event.preventDefault();
+              event.stopPropagation();
+              if (event.key === "Escape") event.currentTarget.blur();
+              else enterList();
+            }
+          }}
           aria-label="Search mail"
           placeholder="Search mail"
           autoComplete="off"
@@ -62,10 +76,26 @@ export function Header({
           value={query}
           onChange={(event) => onSearch(event.target.value)}
         />
-        <kbd className="max-lg:hidden">/</kbd>
-        <Tool icon={SlidersHorizontal} label="Search filters" onClick={() => show("filter")} />
+        <KeyHint id="search" />
+        <Tool
+          icon={SlidersHorizontal}
+          label="Search filters"
+          shortcut="filter"
+          onClick={() => show("filter")}
+        />
       </div>
       <div className="account ml-auto flex items-center gap-2 max-sm:gap-0">
+        <ShortcutHint id="commands">
+          <Button
+            aria-label="Command menu"
+            variant="ghost"
+            className="h-11 gap-3 text-[13px] text-slate-600 max-[1101px]:hidden"
+            onClick={() => show("commands")}
+          >
+            Commands
+            <KeyHint id="commands" />
+          </Button>
+        </ShortcutHint>
         <Button
           variant="ghost"
           className="h-11 gap-2 px-2 text-[13px] text-slate-600"
@@ -75,7 +105,12 @@ export function Header({
           {connected ? "Connected" : "Demo"}
           <ChevronDown />
         </Button>
-        <Tool icon={Settings} label="Settings" onClick={() => show("settings")} />
+        <Tool
+          icon={Settings}
+          label="Settings"
+          shortcut="settings"
+          onClick={() => show("settings")}
+        />
         <button
           aria-label="Mail account"
           className="ml-1 grid size-9 place-items-center rounded-full bg-[#233456] text-[13px] font-semibold text-white max-[400px]:hidden"
@@ -121,14 +156,17 @@ export function Sidebar({
     <>
       <button className="backdrop" aria-label="Close sidebar" onClick={close} />
       <aside className="sidebar" ref={trap}>
-        <Button
-          className="mx-1 mb-5 h-[46px] gap-3 rounded-xl text-[15px] font-semibold shadow-sm"
-          disabled={!boxes.length}
-          onClick={compose}
-        >
-          <PenLine className="size-[18px]" />
-          Compose
-        </Button>
+        <ShortcutHint id="compose">
+          <Button
+            className="mx-1 mb-5 h-[46px] gap-3 rounded-xl text-[15px] font-semibold shadow-sm"
+            disabled={!boxes.length}
+            onClick={compose}
+          >
+            <PenLine className="size-[18px]" />
+            Compose
+            <KeyHint id="compose" />
+          </Button>
+        </ShortcutHint>
         <nav aria-label="Folders">
           {folders.map((name) => {
             const Icon = icons[name];
@@ -170,14 +208,17 @@ export function Sidebar({
           })}
           {more && <button onClick={more}>Load more addresses</button>}
         </nav>
-        <Button
-          variant="ghost"
-          className="mt-auto h-11 justify-start gap-3 px-4 text-[13px] text-slate-500 max-sm:hidden"
-          onClick={() => show("shortcuts")}
-        >
-          <Keyboard />
-          Keyboard shortcuts
-        </Button>
+        <ShortcutHint id="shortcuts">
+          <Button
+            variant="ghost"
+            className="mt-auto h-11 justify-start gap-2 px-2 text-[13px] text-slate-500"
+            onClick={() => show("shortcuts")}
+          >
+            <Keyboard />
+            Keyboard shortcuts
+            <KeyHint id="shortcuts" />
+          </Button>
+        </ShortcutHint>
       </aside>
       {boxes.length > 0 && (
         <Button className="floating" aria-label="Compose message" onClick={compose}>

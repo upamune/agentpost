@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { render, cleanup } from "@testing-library/react";
-import { configure, screen, waitFor, within } from "@testing-library/dom";
+import { configure, fireEvent, screen, waitFor, within } from "@testing-library/dom";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider } from "@tanstack/react-router";
 import { fixture } from "./mail/fixtures";
@@ -118,4 +118,88 @@ it("keeps all 64 characters readable when opening the drawer immediately after c
   const entry = await button(name);
   expect(entry.querySelector("bdi")?.textContent).toBe(name);
   expect(screen.queryByText("Address created")).toBeNull();
+});
+
+it("shows searchable keyboard help and runs commands from the keyboard", async () => {
+  const user = setup();
+  await button("Compose");
+  await user.keyboard("?");
+  const help = await screen.findByRole("searchbox", { name: "Search shortcuts" });
+  await user.type(help, "archive");
+  const results = screen.getAllByRole("listitem");
+  expect(results).toHaveLength(1);
+  expect(results[0].querySelector("kbd")?.textContent).toBe("E");
+  await user.keyboard("{Escape}");
+  await user.keyboard("{Meta>}?{/Meta}");
+  await screen.findByRole("searchbox", { name: "Search shortcuts" });
+  await user.keyboard("{Escape}{Control>}k{/Control}");
+  const search = await screen.findByRole("combobox", { name: "Search commands" });
+  await waitFor(() => expect(document.activeElement).toBe(search));
+  await user.keyboard("go to drafts{Enter}");
+  await screen.findByRole("heading", { name: "Drafts" });
+});
+
+it("navigates, selects and archives messages without a pointer", async () => {
+  const user = setup();
+  await button(/Design review notes/);
+  await user.keyboard("jxjx");
+  expect(screen.getAllByRole("checkbox", { checked: true })).toHaveLength(2);
+  expect(document.activeElement?.textContent).toContain("Design review notes");
+  await user.keyboard("e");
+  expect(screen.queryByRole("button", { name: /Design review notes/ })).toBeNull();
+  await user.keyboard("{Control>}k{/Control}");
+  await screen.findByRole("combobox", { name: "Search commands" });
+  await user.keyboard("go to archive{Enter}");
+  await button(/Design review notes/);
+  await user.keyboard("{Control>}a{/Control}");
+  expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Select page" }).checked).toBe(
+    true,
+  );
+  await user.keyboard("{Escape}");
+  expect(screen.queryAllByRole("checkbox", { checked: true })).toHaveLength(0);
+});
+
+it("keeps shortcuts out of IME composition, text fields and dialogs", async () => {
+  const user = setup();
+  await button(/Design review notes/);
+  fireEvent.keyDown(document.body, { key: "c", isComposing: true });
+  fireEvent.keyDown(document.body, { key: "e", keyCode: 229 });
+  await user.keyboard("/");
+  const search = screen.getByRole("searchbox", { name: "Search mail" });
+  await waitFor(() => expect(document.activeElement).toBe(search));
+  await user.keyboard("jks?ceu");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await user.clear(search);
+  await user.keyboard("design review{Enter}");
+  await waitFor(() => expect(document.activeElement?.textContent).toContain("Design review notes"));
+  await user.keyboard("{Enter}");
+  await screen.findByRole("heading", { name: /Design review notes/ });
+  await user.keyboard("r");
+  const text = await screen.findByRole("textbox", { name: "Message" });
+  await user.type(text, "jks?ceu");
+  expect(screen.getByDisplayValue("jks?ceu")).toBe(text);
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(screen.getByRole("heading", { name: /Design review notes/ })).toBeDefined();
+});
+
+it("keeps focus across page boundaries and returns to the last open message", async () => {
+  const user = setup("huge", true);
+  await screen.findByText("Workspace event #1");
+  await user.keyboard("kj");
+  expect(document.activeElement?.textContent).toContain("Workspace event #26");
+  await user.keyboard("{Enter}");
+  await screen.findByRole("heading", { name: "Workspace event #26" });
+  await user.keyboard("j");
+  await screen.findByRole("heading", { name: "Workspace event #27" });
+  await user.keyboard("{Escape}");
+  await waitFor(() =>
+    expect(document.activeElement?.querySelector(".subject")?.textContent).toBe(
+      "Workspace event #27",
+    ),
+  );
+  await user.keyboard("kk");
+  expect(document.activeElement?.querySelector(".subject")?.textContent).toBe(
+    "Workspace event #25",
+  );
 });

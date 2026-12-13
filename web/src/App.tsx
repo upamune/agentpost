@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useHotkeys, useMediaQuery, useTimeout } from "@mantine/hooks";
+import { useMediaQuery, useTimeout } from "@mantine/hooks";
 import { Inbox } from "lucide-react";
 import { Header, Sidebar } from "./components/navigation";
 import { Toolbar } from "./components/toolbar";
@@ -20,6 +20,7 @@ import {
   type Mailbox,
 } from "./mail/model";
 import { useMailbox, type Session } from "./mail/use-mailbox";
+import { useMailShortcuts, type Actions } from "./mail/shortcuts";
 import { cn } from "./lib/utils";
 
 const Editor = lazy(async () => ({ default: (await import("./components/editor")).Editor }));
@@ -72,6 +73,7 @@ function Workspace({ sample, session, connect }: Props) {
     setNotice(text);
     start();
   }
+  const [cursor, setCursor] = useState<string>();
   const [selection, select] = useState<string[]>([]);
   const [unread, setUnread] = useState(false);
   const [query, setQuery] = useState("");
@@ -99,7 +101,9 @@ function Workspace({ sample, session, connect }: Props) {
       : Math.min(page, Math.max(0, Math.ceil(filtered.length / size) - 1))) * size;
   const visible = filtered.slice(first, first + size);
   const targets = current ? [current] : visible.filter((item) => selection.includes(item.id));
-  const starred = targets.every((item) => item.star);
+  const focused = !current ? visible.find((item) => item.id === cursor) : undefined;
+  const actionable = targets.length ? targets : focused && folder !== "Drafts" ? [focused] : [];
+  const starred = actionable.every((item) => item.star);
   const title = box ? (folder === "Inbox" ? "" : folder + " · ") + localPart(box.address) : folder;
   const pending = store.source.isFetching || store.addresses.isFetching;
   const error = store.source.error ?? store.addresses.error;
@@ -116,13 +120,16 @@ function Workspace({ sample, session, connect }: Props) {
   }, [current?.subject, title, message]);
   useEffect(() => {
     select([]);
-    if (!message && list.current) list.current.scrollTop = scroll.current;
+    if (!message && list.current && !list.current.contains(document.activeElement)) {
+      list.current.scrollTop = scroll.current;
+    }
   }, [message, folder, address]);
 
   function route(next: Folder, id?: string, mailId?: string, replace = false) {
     void navigate({ to: "/", search: { folder: next, address: id, message: mailId }, replace });
   }
   function reset() {
+    setCursor(undefined);
     setOrder([]);
     select([]);
     setPage(0);
@@ -151,6 +158,7 @@ function Workspace({ sample, session, connect }: Props) {
       scroll.current = list.current?.scrollTop ?? 0;
       setOrder(filtered.map((entry) => entry.id));
     }
+    if (cursor || current) setCursor(item.id);
     store.update([item], { read: true });
     route(folder, address, item.id, !!current);
   }
@@ -165,6 +173,7 @@ function Workspace({ sample, session, connect }: Props) {
       return;
     }
     select([]);
+    setCursor(undefined);
     setPage(first / size + delta);
     if (list.current) list.current.scrollTop = 0;
   }
@@ -175,7 +184,8 @@ function Workspace({ sample, session, connect }: Props) {
     edit(draftFor(from, reply));
   }
   function change(patch: Partial<Flags>) {
-    store.update(targets, patch);
+    store.update(actionable, patch);
+    if (patch.folder) setCursor(undefined);
     select([]);
     show(undefined);
     if (current && patch.star === undefined) back();
@@ -199,35 +209,88 @@ function Workspace({ sample, session, connect }: Props) {
       notify("Could not download this file.");
     }
   }
-  const modal = !!panel || !!draft;
-  useHotkeys(
-    modal
-      ? []
-      : [
-          [
-            "/",
-            () => {
-              setDrawer(false);
-              requestAnimationFrame(() => search.current?.focus());
-            },
-          ],
-          ["c", () => write()],
-          [
-            "r",
-            () => {
-              if (canReply) write(current);
-            },
-          ],
-          [
-            "Escape",
-            () => {
-              if (drawer) setDrawer(false);
-              else if (current) back();
-              else select([]);
-            },
-          ],
-        ],
-  );
+  function toggleSelection(item: Mail) {
+    select((prev) =>
+      prev.includes(item.id) ? prev.filter((id) => id !== item.id) : [...prev, item.id],
+    );
+  }
+  function togglePage() {
+    select(targets.length === visible.length ? [] : visible.map((item) => item.id));
+  }
+  async function refresh() {
+    reset();
+    if (store.api) {
+      const result = await store.addresses.refetch();
+      if (result.isError) return;
+      if (store.boxes.length && (await store.source.refetch()).isError) return;
+    }
+    notify("Mail refreshed");
+  }
+  function move(delta: number) {
+    if (current) {
+      step(delta);
+      return;
+    }
+    const index = focused
+      ? filtered.indexOf(focused) + delta
+      : first + (delta < 0 ? visible.length - 1 : 0);
+    const next = filtered[index];
+    if (!next) return;
+    if (index < first || index >= first + size) {
+      select([]);
+      setPage(Math.floor(index / size));
+    }
+    setCursor(next.id);
+  }
+  function escape() {
+    if (drawer) setDrawer(false);
+    else if (current) back();
+    else if (selection.length) select([]);
+    else {
+      setCursor(undefined);
+      if (
+        document.activeElement instanceof HTMLElement &&
+        list.current?.contains(document.activeElement)
+      )
+        document.activeElement.blur();
+    }
+  }
+  const mutable = actionable.length > 0 && actionable.every((item) => item.folder !== "Outbox");
+  const restore = actionable.every((item) => item.folder === "Archive" || item.folder === "Trash");
+  function openPanel(next: Panel) {
+    setDrawer(false);
+    show(next);
+  }
+  const actions: Actions = {
+    commands: () => openPanel("commands"),
+    shortcuts: () => openPanel("shortcuts"),
+    search: () => {
+      setDrawer(false);
+      requestAnimationFrame(() => {
+        search.current?.focus();
+        search.current?.select();
+      });
+    },
+    filter: () => show("filter"),
+    settings: () => show("settings"),
+    compose: store.boxes.length ? () => write() : undefined,
+    refresh: !current && folder !== "Drafts" && !pending ? refresh : undefined,
+    next: filtered.length ? () => move(1) : undefined,
+    previous: filtered.length ? () => move(-1) : undefined,
+    open: focused ? () => open(focused) : undefined,
+    escape,
+    select: focused && folder !== "Drafts" ? () => toggleSelection(focused) : undefined,
+    page: !current && visible.length && folder !== "Drafts" ? togglePage : undefined,
+    star: actionable.length ? () => change({ star: !starred }) : undefined,
+    read: mutable ? () => change({ read: actionable.some((item) => !item.read) }) : undefined,
+    archive: mutable ? () => change({ folder: restore ? "Inbox" : "Archive" }) : undefined,
+    trash:
+      mutable && actionable.some((item) => item.folder !== "Trash")
+        ? () => change({ folder: "Trash" })
+        : undefined,
+    reply: canReply ? () => write(current) : undefined,
+  };
+  useMailShortcuts(actions, !!panel || !!draft, drawer);
   const noMail = !store.boxes.length
     ? "No active addresses"
     : query.trim()
@@ -252,6 +315,10 @@ function Workspace({ sample, session, connect }: Props) {
         boxes={store.boxes}
         show={show}
         search={search}
+        enterList={() => {
+          search.current?.blur();
+          if (!current && visible.length) setCursor(visible[0].id);
+        }}
         query={query}
         onSearch={(text) => filter(text, address)}
         menu={() => (mobile ? setDrawer(!drawer) : setCollapsed(!collapsed))}
@@ -264,7 +331,7 @@ function Workspace({ sample, session, connect }: Props) {
         mail={store.mail}
         drafts={store.drafts.length}
         canCreate={store.api?.canCreate ?? true}
-        show={show}
+        show={openPanel}
         go={go}
         compose={() => write()}
         close={() => setDrawer(false)}
@@ -288,18 +355,9 @@ function Workspace({ sample, session, connect }: Props) {
           back={back}
           change={change}
           more={() => show("more")}
-          selectAll={() =>
-            select(targets.length === visible.length ? [] : visible.map((item) => item.id))
-          }
-          refresh={async () => {
-            reset();
-            if (store.api) {
-              const result = await store.addresses.refetch();
-              if (result.isError) return;
-              if (store.boxes.length && (await store.source.refetch()).isError) return;
-            }
-            notify("Mail refreshed");
-          }}
+          selectAll={togglePage}
+          refresh={refresh}
+          actionable={actionable}
           setUnread={(value) => {
             reset();
             setUnread(value);
@@ -355,13 +413,10 @@ function Workspace({ sample, session, connect }: Props) {
                 key={item.id}
                 item={item}
                 checked={selection.includes(item.id)}
-                select={() =>
-                  select((prev) =>
-                    prev.includes(item.id)
-                      ? prev.filter((id) => id !== item.id)
-                      : [...prev, item.id],
-                  )
-                }
+                select={() => toggleSelection(item)}
+                active={focused === item}
+                starHint={actionable.length === 1 && actionable[0] === item}
+                focus={() => setCursor(item.id)}
                 star={() => store.update([item], { star: !item.star })}
                 open={() => open(item)}
               />
@@ -412,7 +467,9 @@ function Workspace({ sample, session, connect }: Props) {
             query={query}
             address={address}
             filter={filter}
-            star={targets.length ? () => change({ star: !starred }) : undefined}
+            star={actions.star}
+            actions={actions}
+            go={go}
             starred={starred}
             created={(id) => {
               go("Inbox", id);

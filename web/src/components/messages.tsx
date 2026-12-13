@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { FileText, Paperclip, Reply } from "lucide-react";
+import { KeyHint, ShortcutHint } from "./shortcut-hint";
 import { Button } from "./ui/button";
 import { Avatar, Flag, Status } from "./controls";
 import { sender, subjectText, type Mail } from "@/mail/model";
@@ -9,24 +10,43 @@ import { cn } from "@/lib/utils";
 export function Row({
   item,
   checked,
+  active,
+  starHint,
+  focus,
   select,
   star,
   open,
 }: {
   item: Mail;
   checked: boolean;
+  active: boolean;
+  starHint: boolean;
+  focus: () => void;
   select: () => void;
   star: () => void;
   open: () => void;
 }) {
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (active && button.current) {
+      if (!button.current.closest(".mail-row")?.contains(document.activeElement)) {
+        button.current.focus({ preventScroll: true });
+      }
+      button.current.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [active]);
   const subject = subjectText(item.subject);
   const preview = item.text?.trim().slice(0, 180);
   return (
     <div
+      onFocus={(event) => {
+        if (event.target.matches(":focus-visible")) focus();
+      }}
       className={cn(
         "mail-row",
         item.read ? "bg-[#f9fafe]" : "unread bg-white",
         checked && "selected",
+        active && "focused",
       )}
     >
       {item.folder === "Drafts" ? (
@@ -37,16 +57,28 @@ export function Row({
             <input
               type="checkbox"
               checked={checked}
+              aria-keyshortcuts="X"
               aria-label={"Select " + subject}
               onChange={select}
             />
           </label>
           <div className="flag">
-            <Flag item={item} toggle={star} />
+            <Flag item={item} toggle={star} hint={starHint} />
           </div>
         </>
       )}
-      <button className="open" onClick={open}>
+      <button
+        ref={button}
+        className="open"
+        aria-keyshortcuts="Enter"
+        onClick={open}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229)
+            return;
+          event.preventDefault();
+          if (!event.repeat) open();
+        }}
+      >
         <Avatar item={item} />
         <bdi className="sender truncate font-medium" title={sender(item)}>
           {sender(item)}
@@ -194,15 +226,18 @@ export function Reader({
               ))}
               {!outbound && (
                 <footer className="mt-6 flex flex-wrap gap-3">
-                  <Button
-                    variant="outline"
-                    className="h-11 px-4"
-                    onClick={reply}
-                    disabled={item.status !== "ready" || !(item.replyTo || item.from)}
-                  >
-                    <Reply />
-                    Reply
-                  </Button>
+                  <ShortcutHint id="reply" label="Reply">
+                    <Button
+                      variant="outline"
+                      className="h-11 px-4"
+                      onClick={reply}
+                      disabled={item.status !== "ready" || !(item.replyTo || item.from)}
+                    >
+                      <Reply />
+                      Reply
+                      <KeyHint id="reply" />
+                    </Button>
+                  </ShortcutHint>
                   {live && (
                     <Button variant="ghost" className="h-11" onClick={() => download()}>
                       Download original
