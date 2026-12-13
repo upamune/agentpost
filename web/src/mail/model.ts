@@ -3,7 +3,6 @@ export type Folder = (typeof folders)[number];
 export interface Box {
   id: string;
   address: string;
-  color: number;
 }
 export interface Flags {
   read?: boolean;

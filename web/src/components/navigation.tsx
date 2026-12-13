@@ -161,10 +161,6 @@ export function Sidebar({
                 aria-current={box.id === address ? "true" : undefined}
                 onClick={() => go("Inbox", address === box.id ? undefined : box.id)}
               >
-                <span
-                  className="dot mx-[5px] size-[9px] shrink-0 rounded-full"
-                  data-color={box.color}
-                />
                 <bdi className="min-w-0 py-2 leading-normal wrap-anywhere">
                   {localPart(box.address)}
                 </bdi>

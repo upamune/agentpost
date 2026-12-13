@@ -60,8 +60,7 @@ export function Row({
           {item.files.length > 0 && <Paperclip className="size-4" />}
         </span>
         <span
-          className="tag tint truncate rounded-md px-2 text-[11.5px] leading-[21px] font-medium"
-          data-color={item.box.color}
+          className="mailbox-name text-right text-xs whitespace-nowrap text-slate-500"
           title={item.box.address}
         >
           <span className="min-[1101px]:hidden">{shortAddress(item.box.address, 10)}</span>

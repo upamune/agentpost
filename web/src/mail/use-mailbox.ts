@@ -46,9 +46,7 @@ export function useMailbox(
   const loaded = session
     ? (addresses.data?.pages.flatMap((page) => page.items).filter((box) => box.active) ?? [])
     : sample.boxes;
-  const boxes = Array.from(
-    new Map([...loaded, ...created].map((box) => [box.id, box])).values(),
-  ).map(({ id, address }, index) => ({ id, address, color: index % 6 }));
+  const boxes = Array.from(new Map([...loaded, ...created].map((box) => [box.id, box])).values());
   const inbox = useMessages(api, boxes, false, true);
   const outbox = useMessages(api, boxes, true, folder === "Outbox");
   const source = folder === "Outbox" ? outbox : inbox;
@@ -92,10 +90,7 @@ export function useMailbox(
           };
       if (boxes.some((entry) => entry.address === box.address))
         throw new Error("Address already exists.");
-      setCreated((prev) => [
-        ...prev,
-        { id: box.id, address: box.address, color: boxes.length % 6 },
-      ]);
+      setCreated((prev) => [...prev, { id: box.id, address: box.address }]);
       return box;
     },
     retry: false,

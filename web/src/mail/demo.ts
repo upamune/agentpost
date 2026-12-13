@@ -105,16 +105,15 @@ const samples: [string, number, string, string, number, string?][] = [
   ["Vercel", 0, "Your preview is ready", "A new preview is available for your branch.", 4250],
 ];
 export function demo(): Mailbox {
-  const boxes = ["dev", "team", "billing", "hello"].map((id, color) => ({
+  const boxes = ["dev", "team", "billing", "hello"].map((id) => ({
     id,
     address: id + "@acme.dev",
-    color,
     active: 1,
   }));
-  const mail = samples.map<Mail>(([name, color, subject, text, minutes, file], i) => ({
+  const mail = samples.map<Mail>(([name, boxIndex, subject, text, minutes, file], i) => ({
     sample: true,
     id: String(i),
-    box: boxes[color],
+    box: boxes[boxIndex],
     name,
     subject,
     text,

@@ -6,7 +6,7 @@ import { filterMail } from "./model";
 import { initials, localPart, shortAddress } from "./format";
 
 afterEach(() => vi.unstubAllGlobals());
-const box = { id: "inbox-a", address: "agent@example.test", color: 0 };
+const box = { id: "inbox-a", address: "agent@example.test" };
 const api = mailApi({ token: "test", inbox: box.id });
 function received(id: string) {
   return {

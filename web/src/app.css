@@ -150,7 +150,7 @@ main {
   }
 }
 .tabs button {
-  @apply rounded-md px-3.5 py-1 text-[13px] font-medium text-slate-500 aria-pressed:bg-white aria-pressed:font-semibold aria-pressed:text-slate-900 aria-pressed:shadow-sm;
+  @apply min-w-11 border-b-2 border-transparent px-3 pt-0.5 text-[13px] font-medium text-slate-500 hover:text-slate-900 aria-pressed:border-primary aria-pressed:text-primary;
 }
 .check {
   width: 40px;
@@ -225,6 +225,9 @@ main {
 .open:active {
   background: #315bff0b;
 }
+.summary > .mail-status::after {
+  content: " · ";
+}
 .preview:not(#root)::before {
   content: " — ";
 }
@@ -239,37 +242,28 @@ main {
   min-height: 46px;
 }
 [data-color="0"] {
-  --dot: #527cff;
   --fg: #345fd9;
   --tint: #e9efff;
 }
 [data-color="1"] {
-  --dot: #9867ee;
   --fg: #7845bd;
   --tint: #f1ebff;
 }
 [data-color="2"] {
-  --dot: #19b389;
   --fg: #097159;
   --tint: #def7ed;
 }
 [data-color="3"] {
-  --dot: #f49b47;
   --fg: #a75412;
   --tint: #fff0dd;
 }
 [data-color="4"] {
-  --dot: #d46a94;
   --fg: #ad3564;
   --tint: #ffe0ed;
 }
 [data-color="5"] {
-  --dot: #4394aa;
   --fg: #266e8b;
   --tint: #d3f4f9;
-}
-.dot {
-  background: var(--dot);
 }
 .tint {
   color: var(--fg);
@@ -542,12 +536,10 @@ main {
   .sender {
     font-size: 14px;
   }
-  .tag {
+  .mailbox-name {
     grid-column: 3;
     grid-row: 1;
-    font-size: 10px;
-    line-height: 18px;
-    padding-inline: 6px;
+    font-size: 11px;
   }
   .open time {
     grid-column: 4;

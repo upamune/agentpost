@@ -76,8 +76,9 @@ export function Toolbar({
             {title}
           </h1>
           {unreadCount > 0 && (
-            <span className="shrink-0 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 tabular-nums max-[350px]:hidden max-sm:text-[11px]">
-              {number(unreadCount)} unread
+            <span className="shrink-0 text-base text-slate-500 tabular-nums max-sm:text-sm">
+              ({number(unreadCount)}
+              <span className="sr-only"> unread</span>)
             </span>
           )}
           {pager}
@@ -135,8 +136,7 @@ export function Toolbar({
             : folder !== "Outbox" && (
                 <div
                   className={
-                    "tabs ml-auto rounded-lg bg-slate-100 p-0.5 " +
-                    (!empty ? "max-[1001px]:hidden" : "")
+                    "tabs ml-auto flex self-stretch " + (!empty ? "max-[1001px]:hidden" : "")
                   }
                 >
                   <button aria-pressed={!unread} onClick={() => setUnread(false)}>

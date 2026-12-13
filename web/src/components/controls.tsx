@@ -97,10 +97,8 @@ export function Status({ item }: { item: Mail }) {
   return (
     <span
       className={cn(
-        "mr-2 inline-block rounded-md px-2 text-xs leading-5 font-medium",
-        ["failed", "unknown"].includes(item.status)
-          ? "bg-amber-50 text-amber-900"
-          : "bg-slate-100 text-slate-600",
+        "mail-status text-xs font-medium capitalize",
+        ["failed", "unknown"].includes(item.status) ? "text-amber-800" : "text-slate-600",
       )}
     >
       {item.status}
