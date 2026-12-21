@@ -40,24 +40,24 @@
     "cli": "bun run src/cli.ts"
   },
   "dependencies": {
-    "@modelcontextprotocol/server": "2.4.0",
+    "@modelcontextprotocol/server": "2.5.0",
     "hono": "^4.13.16",
-    "jose": "6.2.13",
-    "postal-mime": "^4.1.4",
+    "jose": "6.3.1",
+    "postal-mime": "^4.2.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "^1.4.7",
-    "@cloudflare/workers-types": "^5.20261026.1",
-    "@modelcontextprotocol/client": "2.4.0",
-    "@types/bun": "^1.4.4",
-    "fast-check": "4.10.2",
-    "knip": "^6.43.0",
-    "oxfmt": "^0.74.0",
-    "oxlint": "^1.89.0",
+    "@cloudflare/vitest-plugin": "^1.11.3",
+    "@cloudflare/workers-types": "^5.20261210.1",
+    "@modelcontextprotocol/client": "2.5.0",
+    "@types/bun": "^1.4.5",
+    "fast-check": "4.11.0",
+    "knip": "^6.56.0",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
     "typescript": "^7.0.2",
-    "vitest": "^5.0.5",
-    "wrangler": "^4.152.0"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.173.1"
   },
   "overrides": {
     "cross-spawn": "7.1.2",
