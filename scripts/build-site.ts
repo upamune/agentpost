@@ -97,6 +97,7 @@ const assets = { stylesheet: await asset("site.css"), script: await asset("site.
 for (const [from, to] of [
   ["svg/logo-dark.svg", "logo.svg"],
   ["svg/symbol.svg", "symbol.svg"],
+  ["mascot/soar.webp", "soar.webp"],
   ["favicon/favicon.svg", "favicon.svg"],
   ["social/og-image-dark.png", "social.png"],
 ])

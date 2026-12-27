@@ -124,9 +124,20 @@ h3 {
   background: radial-gradient(ellipse 55% 85% at 50% -25%, #315bff10, transparent 90%);
 }
 .hero-inner {
-  padding-top: 54px;
-  padding-bottom: 48px;
-  text-align: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  column-gap: 4%;
+  padding-block: 72px 84px;
+}
+.hero-copy {
+  grid-area: 1 / 1 / 3;
+  align-self: center;
+}
+.hero-mascot {
+  width: 100%;
+  height: auto;
+  align-self: end;
+  background: radial-gradient(ellipse closest-side, #315bff26, transparent);
 }
 .eyebrow {
   display: flex;
@@ -138,7 +149,6 @@ h3 {
   letter-spacing: 0.06em;
 }
 .hero .eyebrow {
-  justify-content: center;
   margin-bottom: 22px;
 }
 .status-dot {
@@ -148,8 +158,8 @@ h3 {
   border-radius: 50%;
 }
 h1 {
-  font-size: clamp(38px, 5vw, 58px);
-  letter-spacing: -2.8px;
+  font-size: clamp(34px, 4.45vw, 52px);
+  letter-spacing: -0.047em;
   line-height: 1.08;
 }
 h1 span {
@@ -157,8 +167,8 @@ h1 span {
   color: #a2a6b3;
 }
 .hero-description {
-  max-width: 545px;
-  margin: 24px auto 0;
+  max-width: 510px;
+  margin-top: 24px;
   font-size: 17px;
   color: #b2b5c1;
   line-height: 1.65;
@@ -166,7 +176,7 @@ h1 span {
 }
 .hero-actions {
   display: flex;
-  justify-content: center;
+  flex-wrap: wrap;
   gap: 12px;
   margin-top: 29px;
 }
@@ -208,9 +218,9 @@ h1 span {
 }
 .alias-demo {
   width: min(520px, 100%);
-  margin: 28px auto 0;
-  padding: 20px 0 14px;
-  border-block: 1px solid #ffffff0d;
+  margin: 16px auto 0;
+  align-self: start;
+  text-align: center;
 }
 .alias-label {
   color: #8e99b5;
@@ -221,9 +231,9 @@ h1 span {
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-top: 14px;
+  margin-top: 6px;
   font:
-    500 clamp(15px, 3.7vw, 25px)/1.4 ui-monospace,
+    500 clamp(15px, 2vw, 23px)/1.4 ui-monospace,
     SFMono-Regular,
     Consolas,
     monospace;
@@ -256,7 +266,7 @@ h1 span {
   pointer-events: none;
 }
 .alias-note {
-  margin-top: 14px;
+  margin-top: 6px;
   font-size: 10px;
   color: #818b9e;
 }
@@ -1011,6 +1021,9 @@ code {
   .hero-inner {
     padding-block: 66px 60px;
   }
+  .hero-description {
+    font-size: 15px;
+  }
   .walkthrough {
     grid-template-columns: 275px 1fr;
   }
@@ -1044,6 +1057,39 @@ code {
     max-width: 230px;
   }
 }
+@media (max-width: 760px) {
+  .hero-inner {
+    display: block;
+    text-align: center;
+    padding-block: 26px 54px;
+  }
+  .hero-mascot {
+    width: min(58vw, 260px);
+    margin: 0 auto 16px;
+  }
+  .hero .eyebrow,
+  .hero-actions {
+    justify-content: center;
+  }
+  h1 {
+    font-size: clamp(27px, 8.5vw, 48px);
+  }
+  :lang(ja) h1 {
+    font-size: clamp(25px, 7.8vw, 40px);
+    letter-spacing: -1.3px;
+  }
+  .hero-description {
+    margin-inline: auto;
+  }
+  .alias-demo {
+    margin-top: 28px;
+    padding-block: 18px;
+    border-block: 1px solid #ffffff0d;
+  }
+  .alias-address {
+    font-size: clamp(15px, 4.3vw, 23px);
+  }
+}
 @media (max-width: 640px) {
   html {
     scroll-padding-top: 24px;
@@ -1070,13 +1116,6 @@ code {
   .language {
     padding-right: 14px;
   }
-  .hero-inner {
-    padding-block: 53px 47px;
-  }
-  h1 {
-    font-size: clamp(34px, 8.5vw, 48px);
-    letter-spacing: -1.6px;
-  }
   .eyebrow {
     font-size: 10px;
   }
@@ -1095,9 +1134,9 @@ code {
   }
   .button {
     font-size: 12px;
-    gap: 15px;
+    gap: 12px;
     min-height: 44px;
-    padding-inline: 14px;
+    padding-inline: 12px;
   }
   .hero-note {
     font-size: 10px;
@@ -1344,10 +1383,6 @@ code {
     margin: 0;
     justify-content: space-between;
     padding-top: 3px;
-  }
-  :lang(ja) h1 {
-    font-size: clamp(28px, 6.5vw, 40px);
-    letter-spacing: -1.3px;
   }
   :lang(ja) h2 {
     font-size: 26px;
