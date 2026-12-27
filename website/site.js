@@ -1,12 +1,7 @@
 document.documentElement.classList.add("has-js");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-const aliasExamples = [
-  "cedar-moon-river",
-  "amber-fern-lake",
-  "birch-owl-meadow",
-  "maple-dawn-brook",
-];
+const aliasExamples = ["shop", "news", "stay"];
 const aliasEase = getComputedStyle(document.documentElement)
   .getPropertyValue("--ease-in-out")
   .trim();
@@ -18,12 +13,10 @@ class AliasLoop {
     this.next = demo.querySelector(".alias-next");
     this.sweep = demo.querySelector(".alias-sweep");
     this.label = demo.querySelector(".alias-label");
-    this.index = -1;
+    this.index = 0;
     this.animations = [];
     this.visible = false;
     this.pauses = new Set();
-    this.current.textContent = "john.doe";
-    this.label.textContent = demo.dataset.personalLabel;
     this.observe();
     this.sync();
   }
@@ -63,15 +56,18 @@ class AliasLoop {
     return this.visible && this.pauses.size === 0 && !document.hidden && !reducedMotion.matches;
   }
 
+  show(index) {
+    this.index = index;
+    const name = aliasExamples[index];
+    this.current.textContent = name;
+    this.label.textContent = this.demo.dataset[name];
+  }
+
   sync() {
     this.reset();
-    if (reducedMotion.matches) {
-      this.index = 0;
-      this.current.textContent = aliasExamples[0];
-      this.label.textContent = this.demo.dataset.aliasLabel;
-    }
+    if (reducedMotion.matches) this.show(0);
     if (this.canPlay()) {
-      this.timer = setTimeout(() => this.advance(), this.index < 0 ? 1100 : 2800);
+      this.timer = setTimeout(() => this.advance(), 2800);
     }
   }
 
@@ -104,9 +100,7 @@ class AliasLoop {
     ];
     Promise.all(this.animations.map((animation) => animation.finished))
       .then(() => {
-        this.index = index;
-        this.current.textContent = aliasExamples[index];
-        this.label.textContent = this.demo.dataset.aliasLabel;
+        this.show(index);
         this.sync();
       })
       .catch(() => {
