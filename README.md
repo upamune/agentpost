@@ -19,16 +19,19 @@
   <a href="https://upamune.github.io/agentpost/">Website</a>
 </p>
 
-**A different email address for every site. Receive, send, and reply with your AI agent.**
+**Pick an email address right on the signup form. No need to create it first.**
 
-Use a fresh alias for each signup, receipt, or newsletter instead of sharing your personal email address everywhere. Agentpost creates independent inboxes on your own domain, lets your agent receive, forward, send, and reply through CLI, MCP, or API, and lets you disable an unwanted address without affecting the others. Open source and self-hosted on your Cloudflare account.
+If you own `example.com`, type `shop@example.com` at checkout and `news@example.com` when you subscribe to a newsletter. **The first email to each address creates a dedicated inbox and lands in it.**
+
+Stay on the signup page. There’s no dashboard to open or command to run. Receipts and newsletters arrive in separate inboxes from the start. If one address starts getting spam, switch off just that address.
+
+Agentpost is open source and runs in your Cloudflare account. [Route your domain’s mail to Agentpost](docs/deploy.md#4-catch-all) once and you get this behavior by default ([`auto_create`](docs/http-api.md#unknown-recipients)). Your AI agent can receive, forward, send, and reply through the CLI, MCP, or API.
 
 ```sh
-# 1. Create an alias for one site (with administrator credentials).
-agentpost inbox create --label shop.example
-# Example address in the JSON result: cedar-moon-river@example.com
+# 1. After the signup email arrives, find the id for shop@example.com as an admin.
+agentpost inbox list
 
-# 2. Use that address at signup, then read its mail.
+# 2. Use that id as INBOX_ID to read the first message.
 agentpost message list INBOX_ID
 agentpost message get INBOX_ID MESSAGE_ID
 
@@ -44,9 +47,11 @@ agentpost send INBOX_ID --to support@shop.example \
 agentpost inbox disable INBOX_ID
 ```
 
-The examples need a [configured instance and credentials](INSTALL.md); IDs are placeholders and the attachment example needs a local `document.pdf`. New names default to three random English words joined by hyphens; `--local-part` lets you choose one. Inbox tokens can read and send mail; creating and disabling addresses requires administrator access (OAuth agents can create owned inboxes). See [sending and safe retries](#send-a-message) for outbox states and idempotency keys.
+These examples use an admin token on a [configured instance](INSTALL.md). Replace the IDs with real values and supply a local `document.pdf` for the attachment. See [sending and safe retries](#send-a-message) for outbox states and idempotency keys.
 
-This is the **per-site alias** use case familiar from DuckDuckGo Email Protection, with inboxes your agents can operate. Optional [native forwarding](docs/forwarding.md) sends copies to verified, operator-allowed destinations, using a global default or per-inbox inherit/custom/off settings. Agentpost **does not remove email trackers**. Mail is stored in your own Cloudflare account. Your domain and message content may still link accounts; aliases do not guarantee anonymity. Disabling rejects new inbound mail and blocks new sends; it retains stored messages and reserves the address.
+**Delegating to an agent?** Automatically created inboxes start with admin-only access and [forwarding](docs/forwarding.md) off. With token authentication enabled, an admin can run `agentpost inbox rotate-token INBOX_ID` and give the agent only the resulting inbox token. [Create an inbox in advance](#create-your-first-inbox) to send before receiving mail. For [OAuth ownership](docs/authentication.md), have the agent create its own inbox before signup.
+
+Forwarding is limited to verified, operator-allowed destinations. Agentpost **does not remove email trackers**. Mail is stored in your own Cloudflare account. Your domain and message content may still link accounts; aliases do not guarantee anonymity. Disabling rejects new inbound mail and blocks new sends; it retains stored messages and reserves the address.
 
 [Explore the interactive example](https://upamune.github.io/agentpost/#workflow) · [Security checks](docs/security-checks.md)
 
@@ -76,7 +81,7 @@ Requires Node.js 22.14 or newer; Bun is unnecessary for the npm client. The pack
 
 ## What you can do
 
-- **Use a separate alias for each site.** Generate a three-word address or choose a name, label the inbox with its purpose, and disable unwanted aliases independently. Existing and disabled addresses are never reassigned by provisioning.
+- **Use a separate alias for each site.** Pick an unused name at signup, or reserve a custom or random three-word address in advance. Disable any alias independently. Existing and disabled addresses stay reserved.
 - **Keep registration context.** Add optional free-form notes and multiple site URLs when creating an inbox, then edit its label, notes, or URL list later. [Inbox metadata](docs/inbox-metadata.md).
 - **Send, receive, and reply.** Read message bodies, attachments, and original `.eml` files. Reply with attachments using the sender's Reply-To and threading headers.
 - **Use your agent's existing tools.** Choose JSON CLI commands, an HTTP API, or MCP tools over stdio or Streamable HTTP. Standalone CLI/MCP release assets embed Bun for macOS and Linux (glibc/musl) on x64 and arm64, and Windows x64; see [verification and installation](docs/releases.md).
@@ -130,7 +135,7 @@ This provisions an inbox, injects a fixture, waits for queue parsing, and checks
 
 ### Create your first inbox
 
-From the checkout, set the API URL and the admin token created in `.dev.vars`:
+To reserve an address before the first email arrives, set the API URL and the admin token from `.dev.vars` in your checkout:
 
 ```sh
 export AGENTPOST_API_URL=http://localhost:8787

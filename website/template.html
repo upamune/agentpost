@@ -78,16 +78,17 @@
             aria-label="{{alias.animation}}"
             tabindex="0"
             aria-describedby="alias-description alias-motion-hint"
-            data-personal-label="{{alias.before}}"
-            data-alias-label="{{alias.after}}"
+            data-shop="{{alias.shop}}"
+            data-news="{{alias.news}}"
+            data-stay="{{alias.stay}}"
           >
             <p class="sr-only" id="alias-description">{{alias.description}}</p>
             <p class="sr-only" id="alias-motion-hint">{{alias.motionHint}}</p>
             <div class="alias-scene" aria-hidden="true">
-              <p class="alias-label">{{alias.after}}</p>
+              <p class="alias-label">{{alias.shop}}</p>
               <div class="alias-address">
                 <span class="alias-local">
-                  <span class="alias-current">cedar-moon-river</span>
+                  <span class="alias-current">shop</span>
                   <span class="alias-next"></span>
                   <span class="alias-sweep"></span> </span
                 ><span class="alias-domain">@example.com</span>
@@ -109,16 +110,16 @@
         <div class="walkthrough" data-tabs>
           <div class="steps" role="tablist" aria-label="{{workflow.label}}">
             <button
-              id="step-create"
+              id="step-signup"
               class="step"
               type="button"
               role="tab"
               aria-selected="true"
-              aria-controls="panel-create"
+              aria-controls="panel-signup"
               tabindex="0"
             >
               <span class="step-number">01</span
-              ><span><strong>{{create.title}}</strong><span>{{create.description}}</span></span
+              ><span><strong>{{signup.title}}</strong><span>{{signup.description}}</span></span
               ><span class="step-arrow" aria-hidden="true">↗</span>
             </button>
             <button
@@ -174,47 +175,27 @@
             </div>
             <div
               class="demo-panel"
-              id="panel-create"
+              id="panel-signup"
               role="tabpanel"
-              aria-labelledby="step-create"
+              aria-labelledby="step-signup"
               tabindex="0"
             >
-              <div class="demo-content create-content">
-                <p class="small-label">{{demo.agent}}</p>
-                <div class="agent-identity">
-                  <span class="agent-avatar" aria-hidden="true">S</span>
-                  <div><strong>signup-agent</strong><span>{{demo.task}}</span></div>
-                  <span class="subtle-tag">MCP / CLI / API</span>
-                </div>
-                <div class="flow-stem" aria-hidden="true"></div>
+              <div class="demo-content signup-content">
+                <p class="small-label">{{demo.address}}</p>
+                <div class="signup-email">shop<span>@example.com</span></div>
+                <p class="signup-trigger"><span aria-hidden="true">↓</span>{{demo.trigger}}</p>
                 <div class="address-result">
-                  <span class="mail-icon" aria-hidden="true">↳</span>
+                  <img src="{{assets}}symbol.svg" width="28" height="28" alt="" />
                   <div>
-                    <span class="small-label">{{demo.address}}</span
-                    ><strong>cedar-moon-river@example.com</strong>
+                    <span class="small-label">{{demo.inbox}}</span>
+                    <strong>shop@example.com</strong>
                   </div>
-                  <span class="check" aria-hidden="true">✓</span>
-                </div>
-                <div class="inbox-properties">
-                  <span><span class="tiny-dot"></span>{{demo.scoped}}</span
-                  ><span>{{demo.named}}</span>
+                  <span class="message-count">{{demo.first}}</span>
                 </div>
               </div>
-              <div class="command">
-                <div class="command-heading">
-                  <span>CLI</span
-                  ><button
-                    class="copy-button js-only"
-                    type="button"
-                    data-copy="code-create"
-                    data-copied="{{copied}}"
-                    data-failure="{{copyFailure}}"
-                  >
-                    {{copy}}
-                  </button>
-                </div>
-                <pre><code id="code-create">agentpost inbox create \
-  --label shop.example</code></pre>
+              <div class="signup-note">
+                <strong>{{demo.noSetup}}</strong>
+                <p>{{demo.explanation}}</p>
               </div>
             </div>
             <div
@@ -227,13 +208,13 @@
             >
               <div class="demo-content receive-content">
                 <div class="message-heading">
-                  <span class="small-label">cedar-moon-river@example.com</span
+                  <span class="small-label">shop@example.com</span
                   ><span class="state-badge"><span class="tiny-dot"></span>{{demo.received}}</span>
                 </div>
                 <div class="mail-subject">{{demo.subject}}</div>
                 <p class="mail-from">
                   accounts@shop.example
-                  <span aria-hidden="true">→</span> cedar-moon-river@example.com
+                  <span aria-hidden="true">→</span> shop@example.com
                 </p>
                 <div class="message-body">
                   <p>{{demo.body}}</p>
@@ -252,7 +233,8 @@
                     {{copy}}
                   </button>
                 </div>
-                <pre><code id="code-receive">agentpost message list INBOX_ID
+                <pre><code id="code-receive">agentpost inbox list
+agentpost message list INBOX_ID
 agentpost message get INBOX_ID MESSAGE_ID</code></pre>
               </div>
             </div>
@@ -266,12 +248,12 @@ agentpost message get INBOX_ID MESSAGE_ID</code></pre>
             >
               <div class="demo-content reply-content">
                 <div class="message-heading">
-                  <span class="small-label">cedar-moon-river@example.com</span>
+                  <span class="small-label">shop@example.com</span>
                   <span class="state-badge queued">{{demo.outbound}}</span>
                 </div>
                 <div class="mail-subject">{{demo.replySubject}}</div>
                 <p class="mail-from">
-                  cedar-moon-river@example.com
+                  shop@example.com
                   <span aria-hidden="true">→</span> accounts@shop.example
                 </p>
                 <div class="message-body"><p>{{demo.replyBody}}</p></div>
@@ -308,20 +290,20 @@ agentpost message get INBOX_ID MESSAGE_ID</code></pre>
             >
               <div class="demo-content disable-content">
                 <div class="message-heading">
-                  <span class="small-label">cedar-moon-river@example.com</span>
+                  <span class="small-label">shop@example.com</span>
                   <span class="state-badge disabled">{{demo.disabled}}</span>
                 </div>
                 <div class="mail-subject">{{demo.disabledTitle}}</div>
                 <div class="message-body"><p>{{demo.disabledBody}}</p></div>
                 <div class="alias-statuses">
-                  <span><s>cedar-moon-river@example.com</s><span>{{demo.disabled}}</span></span>
+                  <span><s>shop@example.com</s><span>{{demo.disabled}}</span></span>
                   <span
-                    >amber-fern-lake@example.com<span class="active-state"
+                    >news@example.com<span class="active-state"
                       ><span class="tiny-dot"></span>{{demo.active}}</span
                     ></span
                   >
                   <span
-                    >birch-owl-meadow@example.com<span class="active-state"
+                    >stay@example.com<span class="active-state"
                       ><span class="tiny-dot"></span>{{demo.active}}</span
                     ></span
                   >
@@ -363,8 +345,8 @@ agentpost message get INBOX_ID MESSAGE_ID</code></pre>
               <p>{{feature1.description}}</p>
             </div>
             <div class="feature-visual address-stack" aria-hidden="true">
-              <span>cedar-moon-river@example.com</span><span>amber-fern-lake@example.com</span
-              ><span>birch-owl-meadow@example.com</span>
+              <span>shop@example.com</span><span>news@example.com</span
+              ><span>stay@example.com</span>
             </div>
           </article>
           <article class="feature-row">
@@ -387,7 +369,7 @@ agentpost message get INBOX_ID MESSAGE_ID</code></pre>
             </div>
             <div class="feature-visual mail-directions" aria-hidden="true">
               <span><span>↓</span>{{mail.receive}}</span>
-              <strong>cedar-moon-river@example.com</strong>
+              <strong>shop@example.com</strong>
               <span><span>↑</span>{{mail.send}}</span>
             </div>
           </article>
