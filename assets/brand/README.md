@@ -6,15 +6,32 @@ The supplied carrier-bird artwork is the Agentpost logo. The horizontal logo and
 
 ## Choose an asset
 
-| Use                               | File                                                      |
-| --------------------------------- | --------------------------------------------------------- |
-| Light-background header or README | `svg/logo.svg`                                            |
-| Dark-background header or README  | `svg/logo-dark.svg`                                       |
-| Standalone bird                   | `svg/symbol.svg`                                          |
-| Browser tab                       | `favicon/favicon.svg` and `favicon/favicon.ico`           |
-| Apple home screen                 | `icons/apple-touch-icon.png`                              |
-| Social preview                    | `social/og-image-light.png` or `social/og-image-dark.png` |
-| Asset overview                    | `preview.html` or `preview.png`                           |
+| Use                         | File                                                      |
+| --------------------------- | --------------------------------------------------------- |
+| Light-background header     | `svg/logo.svg`                                            |
+| Dark-background header      | `svg/logo-dark.svg`                                       |
+| README mascot, wings folded | `mascot/perch.webp`                                       |
+| Website mascot, wing raised | `mascot/soar.webp`                                        |
+| Standalone bird             | `svg/symbol.svg`                                          |
+| Browser tab                 | `favicon/favicon.svg` and `favicon/favicon.ico`           |
+| Apple home screen           | `icons/apple-touch-icon.png`                              |
+| Social preview              | `social/og-image-light.png` or `social/og-image-dark.png` |
+| Asset overview              | `preview.html` or `preview.png`                           |
+
+## 3D mascot
+
+The project READMEs pair the blue bird with the light or dark wordmark. On the website the bird raises one wing in greeting. Both renders are transparent 1440 × 960 WebP images. Use the flat symbol for small icons.
+
+Edit [perch.blend](mascot/perch.blend) or [soar.blend](mascot/soar.blend) in Blender 5.2. Each scene includes its camera, lighting and materials. The plush fibers appear in the final render. Run the matching command from the repository root to regenerate an image.
+
+```sh
+blender -b assets/brand/mascot/perch.blend --python-expr "import bpy; bpy.ops.render.render(write_still=True)"
+blender -b assets/brand/mascot/soar.blend --python-expr "import bpy; bpy.ops.render.render(write_still=True)"
+```
+
+Run `mise run site:build` after updating `soar.webp`. It is the only mascot file included in the website build.
+
+## SVG and PNG
 
 SVGs contain outlined vector paths, without embedded images or font dependencies. Use them when scaling or recoloring. `logo-dark.svg` uses a blue bird and white lettering. Black and white variants have transparent face/wing cutouts; the color variants keep those areas white. Wordmark-only SVGs are also included.
 

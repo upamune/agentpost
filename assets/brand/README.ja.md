@@ -6,15 +6,30 @@
 
 ## 最初に使うファイル
 
-| 用途                            | ファイル                                                      |
-| ------------------------------- | ------------------------------------------------------------- |
-| 明るい背景のWebヘッダー・README | `svg/logo.svg`                                                |
-| 暗い背景のWebヘッダー           | `svg/logo-dark.svg`                                           |
-| 鳥だけのアイコン                | `svg/symbol.svg`                                              |
-| ブラウザーのタブ                | `favicon/favicon.svg` と `favicon/favicon.ico`                |
-| iPhone・iPadのホーム画面        | `icons/apple-touch-icon.png`                                  |
-| SNSでURLを共有するときの画像    | `social/og-image-light.png` または `social/og-image-dark.png` |
-| 素材の一覧                      | `preview.html` または `preview.png`                           |
+| 用途                                      | ファイル                                                      |
+| ----------------------------------------- | ------------------------------------------------------------- |
+| 明るい背景のWebヘッダー                   | `svg/logo.svg`                                                |
+| 暗い背景のWebヘッダー                     | `svg/logo-dark.svg`                                           |
+| README用のマスコット（翼をたたんだ姿）    | `mascot/perch.webp`                                           |
+| Webサイト用のマスコット（片翼を上げた姿） | `mascot/soar.webp`                                            |
+| 鳥だけのアイコン                          | `svg/symbol.svg`                                              |
+| ブラウザーのタブ                          | `favicon/favicon.svg` と `favicon/favicon.ico`                |
+| iPhone・iPadのホーム画面                  | `icons/apple-touch-icon.png`                                  |
+| SNSでURLを共有するときの画像              | `social/og-image-light.png` または `social/og-image-dark.png` |
+| 素材の一覧                                | `preview.html` または `preview.png`                           |
+
+## 3Dマスコット
+
+プロジェクトのREADMEでは、背景に合わせて青い鳥と白または黒のワードマークを組み合わせます。Webサイトでは、片翼を上げてあいさつする姿を使います。どちらも背景透過のWebP画像（1440 × 960）です。小さなアイコンには従来の鳥のシンボルを使います。
+
+[perch.blend](mascot/perch.blend) と [soar.blend](mascot/soar.blend) をBlender 5.2で編集できます。どちらにもカメラ、照明、マテリアルを保存しています。ぬいぐるみの毛並みはレンダリング時に表示されます。画像を再生成するには、リポジトリのルートでポーズに対応するコマンドを実行します。
+
+```sh
+blender -b assets/brand/mascot/perch.blend --python-expr "import bpy; bpy.ops.render.render(write_still=True)"
+blender -b assets/brand/mascot/soar.blend --python-expr "import bpy; bpy.ops.render.render(write_still=True)"
+```
+
+`soar.webp` の更新後は `mise run site:build` でWebサイトを再ビルドします。マスコットの素材のうち、サイトに配信するのは `soar.webp` だけです。
 
 ## SVG・PNG
 

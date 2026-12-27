@@ -1,18 +1,23 @@
-<h1>
+<h1 align="center">
+  <img src="assets/brand/mascot/perch.webp" width="270" alt=""><br>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/svg/logo-dark.svg">
-    <img src="assets/brand/svg/logo.svg" alt="agentpost" width="420">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/svg/wordmark-white.svg">
+    <img src="assets/brand/svg/wordmark.svg" alt="agentpost" width="252">
   </picture>
 </h1>
 
-[![npm](https://img.shields.io/npm/v/%40upamune%2Fagentpost)](https://www.npmjs.com/package/@upamune/agentpost)
+<p align="center">
+  <a href="https://www.npmjs.com/package/@upamune/agentpost"><img src="https://img.shields.io/npm/v/%40upamune%2Fagentpost" alt="npm"></a>
+  <a href="https://github.com/upamune/agentpost/actions/workflows/ci.yml"><img src="https://github.com/upamune/agentpost/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/upamune/agentpost/actions/workflows/codeql.yml"><img src="https://github.com/upamune/agentpost/actions/workflows/codeql.yml/badge.svg?branch=main" alt="CodeQL"></a>
+  <a href="https://github.com/upamune/agentpost/actions/workflows/release.yml"><img src="https://github.com/upamune/agentpost/actions/workflows/release.yml/badge.svg" alt="Verified release"></a>
+</p>
 
-[![CI](https://github.com/upamune/agentpost/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/upamune/agentpost/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/upamune/agentpost/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/upamune/agentpost/actions/workflows/codeql.yml)
-
-[![Verified release](https://github.com/upamune/agentpost/actions/workflows/release.yml/badge.svg)](https://github.com/upamune/agentpost/actions/workflows/release.yml)
-
-[English](README.md) | [日本語](README.ja.md) | [Website](https://upamune.github.io/agentpost/)
+<p align="center">
+  <a href="README.md">English</a> ·
+  <a href="README.ja.md">日本語</a> ·
+  <a href="https://upamune.github.io/agentpost/">Website</a>
+</p>
 
 **A different email address for every site. Receive, send, and reply with your AI agent.**
 

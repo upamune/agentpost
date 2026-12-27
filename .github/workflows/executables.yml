@@ -29,7 +29,7 @@ jobs:
       matrix:
         include:
           - platform: darwin-arm64
-            runner: macos-15
+            runner: macos-26
           - platform: darwin-x64
             runner: macos-15-intel
           - platform: linux-arm64

@@ -48,9 +48,29 @@
     <main id="main">
       <section class="hero" aria-labelledby="hero-title">
         <div class="container hero-inner">
-          <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span>{{hero.eyebrow}}</p>
-          <h1 id="hero-title">{{hero.title}}<span>{{hero.title2}}</span></h1>
-          <p class="hero-description">{{hero.description}}</p>
+          <img
+            class="hero-mascot"
+            src="{{assets}}soar.webp"
+            width="1440"
+            height="960"
+            alt="{{hero.mascot}}"
+          />
+          <div class="hero-copy">
+            <p class="eyebrow">
+              <span class="status-dot" aria-hidden="true"></span>{{hero.eyebrow}}
+            </p>
+            <h1 id="hero-title">{{hero.title}}<span>{{hero.title2}}</span></h1>
+            <p class="hero-description">{{hero.description}}</p>
+            <p class="hero-capabilities">{{hero.capabilities}}</p>
+            <div class="hero-actions">
+              <a class="button primary" href="#start"
+                >{{hero.cta}} <span aria-hidden="true">→</span></a
+              ><a class="button secondary" href="#workflow"
+                >{{hero.demo}} <span aria-hidden="true">↓</span></a
+              >
+            </div>
+            <p class="hero-note">{{hero.note}}</p>
+          </div>
           <div
             class="alias-demo"
             data-alias-demo
@@ -75,15 +95,6 @@
             </div>
             <p class="alias-note">{{alias.note}}</p>
           </div>
-          <p class="hero-capabilities">{{hero.capabilities}}</p>
-          <div class="hero-actions">
-            <a class="button primary" href="#start"
-              >{{hero.cta}} <span aria-hidden="true">→</span></a
-            ><a class="button secondary" href="#workflow"
-              >{{hero.demo}} <span aria-hidden="true">↓</span></a
-            >
-          </div>
-          <p class="hero-note">{{hero.note}}</p>
         </div>
       </section>
 
