@@ -653,6 +653,7 @@ code {
 .feature-visual {
   margin-left: auto;
   width: 270px;
+  overflow-wrap: anywhere;
 }
 .address-stack {
   display: flex;
