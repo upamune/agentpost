@@ -1,7 +1,7 @@
 import { npmArchiveName } from "./npm-package";
 
 export const executableTargets = [
-  { id: "darwin-arm64", target: "bun-darwin-arm64", runner: "macos-15" },
+  { id: "darwin-arm64", target: "bun-darwin-arm64", runner: "macos-26" },
   { id: "darwin-x64", target: "bun-darwin-x64", runner: "macos-15-intel" },
   { id: "linux-arm64", target: "bun-linux-arm64", runner: "ubuntu-24.04-arm" },
   { id: "linux-x64", target: "bun-linux-x64", runner: "ubuntu-24.04" },
