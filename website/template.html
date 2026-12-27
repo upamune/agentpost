@@ -56,9 +56,6 @@
             alt="{{hero.mascot}}"
           />
           <div class="hero-copy">
-            <p class="eyebrow">
-              <span class="status-dot" aria-hidden="true"></span>{{hero.eyebrow}}
-            </p>
             <h1 id="hero-title">{{hero.title}}<span>{{hero.title2}}</span></h1>
             <p class="hero-description">{{hero.description}}</p>
             <p class="hero-capabilities">{{hero.capabilities}}</p>
@@ -78,17 +75,17 @@
             aria-label="{{alias.animation}}"
             tabindex="0"
             aria-describedby="alias-description alias-motion-hint"
-            data-shop="{{alias.shop}}"
-            data-news="{{alias.news}}"
-            data-stay="{{alias.stay}}"
+            data-amazon="{{alias.amazon}}"
+            data-github="{{alias.github}}"
+            data-dinner="{{alias.dinner}}"
           >
             <p class="sr-only" id="alias-description">{{alias.description}}</p>
             <p class="sr-only" id="alias-motion-hint">{{alias.motionHint}}</p>
             <div class="alias-scene" aria-hidden="true">
-              <p class="alias-label">{{alias.shop}}</p>
+              <p class="alias-label">{{alias.amazon}}</p>
               <div class="alias-address">
                 <span class="alias-local">
-                  <span class="alias-current">shop</span>
+                  <span class="alias-current">amazon</span>
                   <span class="alias-next"></span>
                   <span class="alias-sweep"></span> </span
                 ><span class="alias-domain">@example.com</span>

@@ -19,13 +19,11 @@
   <a href="https://upamune.github.io/agentpost/">Website</a>
 </p>
 
-**Pick an email address right on the signup form. No need to create it first.**
+**Mailboxes without creating addresses**
 
-If you own `example.com`, type `shop@example.com` at checkout and `news@example.com` when you subscribe to a newsletter. **The first email to each address creates a dedicated inbox and lands in it.**
+With your own domain, just type an address like `amazon@` or `github@` wherever you need it. Each address gets its own mailbox when the first email arrives, so nothing mixes into one inbox. Open source on Cloudflare.
 
-Stay on the signup page. There’s no dashboard to open or command to run. Receipts and newsletters arrive in separate inboxes from the start. If one address starts getting spam, switch off just that address.
-
-Agentpost is open source and runs in your Cloudflare account. [Route your domain’s mail to Agentpost](docs/deploy.md#4-catch-all) once and you get this behavior by default ([`auto_create`](docs/http-api.md#unknown-recipients)). Your AI agent can receive, forward, send, and reply through the CLI, MCP, or API.
+There is no dashboard to open and no API or CLI command to run beforehand. If one address starts getting spam, switch off just that address, or reply from the same address when needed. [Route your domain’s mail to Agentpost](docs/deploy.md#4-catch-all) once and this behavior is on by default ([`auto_create`](docs/http-api.md#unknown-recipients)). Your AI agent can also work with mail through the CLI, HTTP API, or MCP.
 
 ```sh
 # 1. After the signup email arrives, find the id for shop@example.com as an admin.
