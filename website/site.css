@@ -148,15 +148,6 @@ h3 {
   font-weight: 550;
   letter-spacing: 0.06em;
 }
-.hero .eyebrow {
-  margin-bottom: 22px;
-}
-.status-dot {
-  width: 5px;
-  height: 5px;
-  background: var(--accent);
-  border-radius: 50%;
-}
 h1 {
   font-size: clamp(34px, 4.45vw, 52px);
   letter-spacing: -0.047em;
@@ -268,6 +259,7 @@ h1 span {
   margin-top: 6px;
   font-size: 12px;
   color: #818b9e;
+  text-wrap: balance;
 }
 .alias-demo:focus-visible {
   outline: 1px solid var(--accent);
@@ -962,8 +954,8 @@ code {
   word-break: auto-phrase;
 }
 :lang(ja) h1 {
-  font-size: clamp(32px, 4.4vw, 54px);
-  letter-spacing: -1.8px;
+  font-size: clamp(28px, 3.85vw, 48px);
+  letter-spacing: -1.6px;
   line-height: 1.25;
 }
 :lang(ja) h2 {
@@ -1061,7 +1053,6 @@ code {
     width: min(58vw, 260px);
     margin: 0 auto 16px;
   }
-  .hero .eyebrow,
   .hero-actions {
     justify-content: center;
   }
@@ -1069,8 +1060,8 @@ code {
     font-size: clamp(27px, 8.5vw, 48px);
   }
   :lang(ja) h1 {
-    font-size: clamp(25px, 7.8vw, 40px);
-    letter-spacing: -1.3px;
+    font-size: clamp(22px, 6.8vw, 38px);
+    letter-spacing: -1.2px;
   }
   .hero-description {
     margin-inline: auto;
@@ -1112,9 +1103,6 @@ code {
   }
   .eyebrow {
     font-size: 10px;
-  }
-  .hero .eyebrow {
-    margin-bottom: 20px;
   }
   .hero-description {
     font-size: 14px;

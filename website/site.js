@@ -1,7 +1,7 @@
 document.documentElement.classList.add("has-js");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-const aliasExamples = ["shop", "news", "stay"];
+const aliasExamples = ["amazon", "github", "dinner"];
 const aliasEase = getComputedStyle(document.documentElement)
   .getPropertyValue("--ease-in-out")
   .trim();
