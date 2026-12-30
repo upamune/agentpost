@@ -20,6 +20,24 @@ Use CLI/stdio MCP version 0.3.0 or newer for forwarding, received-email webhooks
 
 Client installation and Worker deployment are separate. Remote MCP tools come from the deployed Worker; a new local CLI cannot add server features. Existing self-hosted Workers need migrations through `0009_recovery_indexes.sql` and current queue bindings before deployment; follow [deployment](docs/deploy.md). Forwarding and webhooks need additional operator configuration and remain off by default.
 
+## Install the standalone CLI with Packslip
+
+Use a current mise release. Add this entry under `[tools]` in the project’s `mise.toml`. Replace `X.Y.Z` with a published version that includes `packslip.sigstore.json`.
+
+```toml
+[tools]
+"packslip:github.com/upamune/agentpost" = { version = "X.Y.Z", workflow = "release.yml" }
+```
+
+```sh
+mise install packslip:github.com/upamune/agentpost
+mise which agentpost
+mise exec -- agentpost --version
+mise skills sync --dir .agents/skills
+```
+
+mise checks the tagged release workflow signature and executable digest. Stop if verification fails. Record the absolute executable path and version for MCP. The last command is optional and links the matching skill.
+
 ## Install with npm
 
 Use Node.js 22.14 or newer and the scoped package `@upamune/agentpost`. The unscoped `agentpost` package is unrelated. The npm client has no runtime dependencies, native addons, or lifecycle installation scripts; Bun is unnecessary.

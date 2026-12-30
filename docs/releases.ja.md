@@ -9,6 +9,8 @@ CLIとMCPが返すバージョンも`package.json`から読み込みます。
 
 [検証付きリリースワークフロー](../.github/workflows/release.yml)は、コミット済みソースのアーカイブ、CLI/MCPの単体実行ファイル、チェックサム、署名付きSLSA来歴証明を生成します。全CIとOSVの成功後に署名し、draftからダウンロードした全成果物を検証して公開します。immutable releaseで公開後のタグと成果物の置き換えを防ぎます。npmクライアントは、初期設定後に検証済みGitHub ReleaseからOIDCで公開します。Workerのデプロイは行いません。Workerには[導入手順](deploy.ja.md)を使います。
 
+Packslip は単体版7種類と同じコミットの `skills/agentpost` を参照します。署名済みの `packslip.sigstore.json` もビルド証明の対象です。公開前に draft のファイルと証明を照合します。[mise での導入手順](../INSTALL.ja.md)を参照してください。公開後に新しい Linux ランナーで mise を使って対象の版を導入し、CLI のバージョンとスキルのリンク先を確認します。
+
 ## npmクライアントと安全な公開
 
 npmパッケージは `@upamune/agentpost`、コマンドは `agentpost` です。スコープのない `agentpost` は別作者のパッケージです。Node.js 22.14以降で動くCLI/MCPを1ファイルにバンドルし、実行時依存やインストールスクリプトを含めません。Bun同梱の単体実行ファイルとは別の配布物です。

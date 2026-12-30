@@ -20,6 +20,24 @@
 
 クライアントの導入とWorkerのデプロイは別です。リモートMCPのツールはデプロイ済みWorkerが提供するため、ローカルCLIの更新だけではサーバーの機能は増えません。既存ホストはデプロイ前に`0009_recovery_indexes.sql`までのマイグレーションと現行のキューbindingが必要です。[デプロイ手順](docs/deploy.ja.md)に従ってください。転送・Webhookは運用者による追加設定が必要で、既定では無効です。
 
+## Packslip で単体版を導入する
+
+プロジェクトの `mise.toml` の `[tools]` に次の設定を追加します。最新の mise を使い、`X.Y.Z` は `packslip.sigstore.json` が付いた公開版に置き換えてください。
+
+```toml
+[tools]
+"packslip:github.com/upamune/agentpost" = { version = "X.Y.Z", workflow = "release.yml" }
+```
+
+```sh
+mise install packslip:github.com/upamune/agentpost
+mise which agentpost
+mise exec -- agentpost --version
+mise skills sync --dir .agents/skills
+```
+
+mise がタグで実行されたリリースワークフローの署名と実行ファイルのダイジェストを検証します。検証できなければ中止してください。MCP 用に絶対パスとバージョンを記録します。最後の行は対応するスキルを使う場合だけ実行します。
+
 ## npmで導入する
 
 Node.js 22.14以降で、スコープ付きの `@upamune/agentpost` を使います。スコープのない `agentpost` は別のパッケージです。npm版には実行時の依存パッケージ、ネイティブaddon、インストールスクリプトを含めず、Bunも不要です。

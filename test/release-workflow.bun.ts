@@ -11,7 +11,12 @@ const repository = "example/agentpost";
 const commit = "a".repeat(40);
 const tag = "v1.2.3";
 const payloadFiles = releasePayloads("1.2.3").sort();
-const sourceFiles = [...payloadFiles, "SHA256SUMS", "release-manifest.json"];
+const sourceFiles = [
+  ...payloadFiles,
+  "SHA256SUMS",
+  "release-manifest.json",
+  "packslip.sigstore.json",
+];
 const bash = process.env.AGENTPOST_TEST_BASH ?? Bun.which("bash") ?? "bash";
 
 // Execute the maintained workflow commands rather than a test-side reimplementation.
@@ -105,6 +110,7 @@ async function fixture(options: FixtureOptions = {}) {
   }
   await writeFile(join(release, "SHA256SUMS"), checksums.join(""));
   await writeFile(join(release, "release-manifest.json"), `${JSON.stringify({ commit, tag })}\n`);
+  await writeFile(join(release, "packslip.sigstore.json"), "current signed Packslip");
   const subjects: Record<string, string> = {};
   for (const name of sourceFiles)
     subjects[name] = new Bun.CryptoHasher("sha256")
@@ -133,6 +139,10 @@ async function fixture(options: FixtureOptions = {}) {
   await provenance(release, `refs/tags/${tag}`, "current-run");
   await cp(release, remote, { recursive: true });
   // A valid earlier draft may carry a different signature for the same source.
+  await writeFile(join(remote, "packslip.sigstore.json"), "earlier signed Packslip");
+  subjects["packslip.sigstore.json"] = new Bun.CryptoHasher("sha256")
+    .update("earlier signed Packslip")
+    .digest("hex");
   await provenance(remote, options.remoteRef ?? `refs/tags/${tag}`, "previous-run");
   const implementation = join(directory, "gh.ts");
   const config = join(directory, "config.json");
