@@ -439,3 +439,32 @@ jobs:
           npm audit signatures --prefix "$RUNNER_TEMP/npm-consumer" --prefer-online \
             --cache "$verification_cache" --registry=https://registry.npmjs.org/
           "$RUNNER_TEMP/npm-consumer/node_modules/.bin/agentpost" --version
+
+  verify-install:
+    needs: [build, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
+        with:
+          version: 2026.12.22
+          cache: false
+          install: false
+      - name: Install the published CLI and matching skill
+        env:
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          set -euo pipefail
+          version=${TAG#v}
+          cat > mise.toml <<EOF
+          [tools]
+          "packslip:github.com/upamune/agentpost" = { version = "$version", workflow = "release.yml" }
+          EOF
+          mise trust
+          mise install
+          test "$(mise exec -- agentpost --version)" = "agentpost $version"
+          mise skills sync --dir .agents/skills
+          test -s .agents/skills/agentpost/SKILL.md
+          test -s .agents/skills/agentpost/references/cli.md

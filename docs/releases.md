@@ -6,7 +6,7 @@ Once configured, [tagpr](https://github.com/Songmu/tagpr) creates/updates a rele
 
 The [verified release workflow](../.github/workflows/release.yml) produces committed source archives and standalone CLI/MCP executables, checksums, and signed SLSA provenance. Full CI and OSV run before signing; all downloaded draft assets are checked before publication. Immutable releases protect published tags and assets. After bootstrap, it publishes the npm client from the verified GitHub Release using OIDC. It does not deploy a Worker; use the [deployment guide](deploy.md).
 
-Packslip describes the seven standalone executables and `skills/agentpost` at the same commit. The build attestation includes the signed `packslip.sigstore.json` and all seven executables. Each draft is checked against its attestation before publication. See [installation with mise](../INSTALL.md).
+Packslip describes the seven standalone executables and `skills/agentpost` at the same commit. The build attestation includes the signed `packslip.sigstore.json` and all seven executables. Each draft is checked against its attestation before publication. See [installation with mise](../INSTALL.md). After publication, a clean Linux runner uses mise to install the exact tag and checks the CLI version and linked skill.
 
 ## npm client and secure publishing
 
