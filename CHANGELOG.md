@@ -1,5 +1,13 @@
 # Changelog
 
+## [v0.3.3](https://github.com/upamune/agentpost/compare/v0.3.2...v0.3.3) - 2026-12-30
+
+### Other Changes
+- Add the bluebird mascot to the READMEs and project website by @upamune in https://github.com/upamune/agentpost/pull/50
+- Show how the first email creates an inbox without advance setup by @upamune in https://github.com/upamune/agentpost/pull/53
+- Update website and README hero copy by @upamune in https://github.com/upamune/agentpost/pull/54
+- Publish the standalone CLI and agent skill with Packslip by @upamune in https://github.com/upamune/agentpost/pull/56
+
 ## [v0.3.2](https://github.com/upamune/agentpost/compare/v0.3.1...v0.3.2) - 2026-12-13
 
 ### Other Changes
