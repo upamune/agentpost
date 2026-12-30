@@ -69,6 +69,15 @@ The React and TypeScript UI lives in `web/`. Vite+ builds `public/mail/` before 
 
 ## Install the CLI and MCP client
 
+Install the standalone CLI with [mise](https://mise.jdx.dev/) and Packslip. mise selects the build for your OS, CPU and Linux libc and verifies its signature and digest.
+
+```sh
+mise use -g packslip:github.com/upamune/agentpost
+agentpost --version
+```
+
+To use the npm client instead, run:
+
 ```sh
 npm install --global @upamune/agentpost
 agentpost --version

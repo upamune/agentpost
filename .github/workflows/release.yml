@@ -124,10 +124,29 @@ jobs:
       id-token: write # Sign provenance using GitHub's short-lived OIDC identity.
       attestations: write # Register the signed build provenance with GitHub.
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.build.outputs.commit }}
+          persist-credentials: false
+          sparse-checkout: skills/agentpost
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-assets
           path: release/
+      - name: Require the versioned agent skill
+        run: test -s skills/agentpost/SKILL.md
+      # Sign only standalone executables. The following attestation covers
+      # both the linked binaries and their Packslip bundle on every retry.
+      - uses: jdx/packslip@a7e9e3f5f813570fac1f36705974c97199b21c0e # v1.13.0
+        with:
+          tag: ${{ needs.build.outputs.tag }}
+          commit: ${{ needs.build.outputs.commit }}
+          artifacts: release/agentpost-*-*
+          bin: agentpost
+          resources: skill/agentpost=repo:skills/agentpost
+          attest: link
+          upload: false
+          out: release
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         id: provenance
         with:
@@ -141,7 +160,7 @@ jobs:
           set -euo pipefail
           cp "$BUNDLE" release/provenance.sigstore.json
           jq -ce '.dsseEnvelope | select(.payloadType == "application/vnd.in-toto+json")' "$BUNDLE" > release/provenance.intoto.jsonl
-          for subject in release/agentpost-* release/upamune-agentpost-*.tgz release/SHA256SUMS release/release-manifest.json; do
+          for subject in release/agentpost-* release/upamune-agentpost-*.tgz release/SHA256SUMS release/release-manifest.json release/packslip.sigstore.json; do
             gh attestation verify "$subject" --repo "$GITHUB_REPOSITORY" \
               --bundle release/provenance.sigstore.json --source-digest "$SOURCE_COMMIT" \
               --source-ref "$GITHUB_REF" \
@@ -186,7 +205,7 @@ jobs:
           set -euo pipefail
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/refs%2Ftags%2F$TAG" --jq .sha)" == "$SOURCE_COMMIT" ]] || exit 1
           cd release
-          for subject in agentpost-* upamune-agentpost-*.tgz SHA256SUMS release-manifest.json; do
+          for subject in agentpost-* upamune-agentpost-*.tgz SHA256SUMS release-manifest.json packslip.sigstore.json; do
             gh attestation verify "$subject" --repo "$GITHUB_REPOSITORY" \
               --bundle provenance.sigstore.json --source-digest "$SOURCE_COMMIT" \
               --source-ref "refs/tags/$TAG" \
@@ -232,7 +251,8 @@ jobs:
             checks protect the documented boundaries.
 
             Source and standalone executables support self-hosted installations. Cloudflare Email Sending remains Beta.
-            Verify each download's GitHub attestation and SHA256SUMS before installing.
+            Install the signed standalone CLI with `mise use -g packslip:github.com/upamune/agentpost`.
+            For manual downloads, verify GitHub attestations and SHA256SUMS.
             This release does not deploy a Worker or certify production readiness.
           files: release/*
       - name: Verify uploaded draft assets and publish an immutable release
@@ -245,7 +265,7 @@ jobs:
           set -euo pipefail
           mkdir downloaded
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir downloaded
-          expected=("agentpost-${TAG#v}.tar.gz" "upamune-agentpost-${TAG#v}.tgz" SHA256SUMS release-manifest.json provenance.sigstore.json provenance.intoto.jsonl)
+          expected=("agentpost-${TAG#v}.tar.gz" "upamune-agentpost-${TAG#v}.tgz" SHA256SUMS release-manifest.json packslip.sigstore.json provenance.sigstore.json provenance.intoto.jsonl)
           for platform in darwin-arm64 darwin-x64 linux-arm64 linux-x64 linux-arm64-musl linux-x64-musl windows-x64.exe; do
             expected+=("agentpost-${TAG#v}-$platform")
           done
@@ -254,12 +274,12 @@ jobs:
             [[ -f "downloaded/$name" && ! -L "downloaded/$name" ]] || exit 1
             # A previous valid draft run may have a different Sigstore signature.
             # Its payload files must match exactly; verify its original bundle below.
-            if [[ "$name" != provenance.* ]]; then
+            if [[ "$name" != provenance.* && "$name" != packslip.sigstore.json ]]; then
               cmp "release/$name" "downloaded/$name"
             fi
           done
           cd downloaded
-          for subject in agentpost-* upamune-agentpost-*.tgz SHA256SUMS release-manifest.json; do
+          for subject in agentpost-* upamune-agentpost-*.tgz SHA256SUMS release-manifest.json packslip.sigstore.json; do
             gh attestation verify "$subject" --repo "$GITHUB_REPOSITORY" \
               --bundle provenance.sigstore.json --source-digest "$SOURCE_COMMIT" \
               --source-ref "refs/tags/$TAG" \

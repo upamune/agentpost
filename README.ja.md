@@ -69,6 +69,15 @@ React と TypeScript の実装は `web/` にあります。ローカル Worker �
 
 ## CLIとMCPクライアントを導入する
 
+単体版は [mise](https://mise.jdx.dev/) と Packslip でインストールできます。OS、CPU、Linux の libc に合う実行ファイルを選び、署名とダイジェストを検証します。
+
+```sh
+mise use -g packslip:github.com/upamune/agentpost
+agentpost --version
+```
+
+npm 版を使う場合は、次のコマンドで導入できます。
+
 ```sh
 npm install --global @upamune/agentpost
 agentpost --version
