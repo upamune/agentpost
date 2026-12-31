@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.3.4](https://github.com/upamune/agentpost/compare/v0.3.3...v0.3.4) - 2026-12-31
+
+### Other Changes
+- Inherit global forwarding from the first email to an auto-created inbox by @upamune in https://github.com/upamune/agentpost/pull/58
+- Add animated pixel mascots and bilingual guide navigation by @upamune in https://github.com/upamune/agentpost/pull/60
+
 ## [v0.3.3](https://github.com/upamune/agentpost/compare/v0.3.2...v0.3.3) - 2026-12-30
 
 ### Other Changes
