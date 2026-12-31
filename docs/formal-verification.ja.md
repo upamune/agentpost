@@ -214,3 +214,9 @@ mise exec -- node .agents/skills/statechart/scripts/statechart.mjs from-spec \
 4領域すべてのベースライン・replay・変異検証が通り、その後に別の出力先でベースラインを再実行しました。ローカルCIはWorker 195件、クライアント・配布162件、fuzz 5件が成功しました。実際のプロバイダー要求を独立したPostalMimeで解析し、添付バイト列・Unicodeの件名と名前・本文とHTML・宛先・返信ヘッダーを照合します。ヘッダー注入とサイズ超過ではHTTP要求しないことも確認します。RFC全体の適合性・実配達の証明ではありません。
 
 関連する6図を作業用領域で再生成し目視しました：[送信](../verification/mime-transport/outbound/chart.png)、[activity](../verification/mime-transport/activity/chart.png)、[upload](../verification/mime-transport/attachments-upload/chart.png)、[isolation](../verification/mime-transport/attachments-isolation/chart.png)、[queue](../verification/mime-transport/attachments-queue/chart.png)、[準備](../verification/mime-transport/attachments-prepare/chart.png)。同じ場所にMermaidと探索範囲の要約を保存しています。`verification/cloudflare-audit/`の設定と現行モデル・マッピングを使い、前述のstatechartコマンドで再現できます。isolation・queueはどちらも`Queue.map.mjs`を使います。[結果とソースハッシュ](../verification/mime-transport/results.json)に同期内容を記録しました。SMTPの実転送は、許可された宛先で別途確認する必要があります。
+
+## 原文の索引の一括照合
+
+[メール処理の性能改善](../verification/mail-performance.json)では、検証済みのR2キーをD1にまとめて照会する。索引が揃い失敗記録のない原文をスキップしても、モデルの索引登録と失敗記録削除を再実行した場合と永続状態は同じになる。照合が中断した場合はカーソルを進めない。欠損、不正なメタデータ、未解決の失敗は従来どおり個別に処理し、必要な失敗記録を保存してからカーソルを更新する。走査から送信の権利を取得したり転送を実行したりすることはない。既存のアドレス自動作成とキャッチオールへの振り分けは、復旧モデルの開始前に行う。
+
+有限モデルと検証範囲に変更はない。正常なページをSQL 3回で処理できること、転送記録の欠損、結果不明の状態の保持、不正なメタデータ、照合失敗は[ローカルのストレージテスト](../test/cloudflare-storage.test.ts)で別途確認する。クエリのコスト、SQLの正しさ、本番での遅延はモデルの検証対象外とする。

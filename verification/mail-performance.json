@@ -1,0 +1,94 @@
+{
+  "productRevision": "785e040c3f861d4d2f7172e970582ec553dbae26",
+  "previousSync": "0bbbefd83b0713cdc42c8bcc518f9b1337387125",
+  "scope": "The models cover bounded state transitions. Local application tests separately check page selection, query counts and repair of incomplete indexes. No production measurements or real deliveries.",
+  "command": "mise run ci",
+  "areas": {
+    "inbound": {
+      "bounds": {
+        "originals": 3,
+        "valid": 2,
+        "poisoned": 1,
+        "pageSize": 1,
+        "transientFaults": 2,
+        "forwardingHandlers": 2,
+        "forwardingTargets": 3
+      },
+      "checksPassed": [
+        "TypeOK",
+        "OriginalRetained",
+        "IndexHasOriginal",
+        "ReadyHasParsed",
+        "PoisonVisible",
+        "EventuallyReady",
+        "ForwardingTypeOK",
+        "ForwardingRawBeforeForward",
+        "ForwardingSnapshotPreserved",
+        "ForwardingTrustedDestination",
+        "ForwardingAtMostOneForward",
+        "ForwardingNoBlindRetry"
+      ],
+      "replaysPassed": 24,
+      "modelAndSourceMutationsDetected": [
+        "poison",
+        "retention",
+        "ready",
+        "attention",
+        "forward-snapshot",
+        "forward-claim",
+        "forward-retry",
+        "forward-policy"
+      ],
+      "additionalSourceMutationsDetected": []
+    },
+    "outbound": {
+      "bounds": {
+        "workers": 2,
+        "maxClaims": 8,
+        "actualRetryLimit": 8
+      },
+      "checksPassed": [
+        "TypeOK",
+        "AtMostOneAcceptance",
+        "NoBlindRetry",
+        "NoDispatchAfterDisable",
+        "NoDispatchAfterUnknown",
+        "ActiveVersionTypeOK",
+        "NoStaleActiveWrite"
+      ],
+      "replaysPassed": 10,
+      "modelAndSourceMutationsDetected": ["claim", "serialization", "fence", "version"],
+      "additionalSourceMutationsDetected": ["dispatch-barrier"]
+    }
+  },
+  "charts": {
+    "Inbound": {
+      "config": "verification/inbound/Inbound.chart.cfg",
+      "modelStates": 300,
+      "chartStates": 8,
+      "visuallyInspected": true,
+      "pngSha256": "bda5eb9a32c8948a9e6c3ae34b196dccdfd1de1aaacf155417cb269e4d8b5b53"
+    },
+    "Forwarding": {
+      "config": "verification/inbound/Forwarding.cfg",
+      "modelStates": 2622,
+      "chartStates": 11,
+      "visuallyInspected": true,
+      "pngSha256": "67cf585195dc40b0b2c5a88f7cbd2d7776ebe1b4f04671ea53511a704e78f898"
+    },
+    "Outbound": {
+      "config": "verification/outbound/Outbound.chart.cfg",
+      "modelStates": 8494,
+      "chartStates": 21,
+      "visuallyInspected": true,
+      "pngSha256": "83bd79db47e5b79daba4e606257a0c6ebc84a0f773f1b05fa8978458245dc3c5"
+    },
+    "ActiveVersion": {
+      "config": "verification/outbound/ActiveVersion.cfg",
+      "modelStates": 4,
+      "chartStates": 4,
+      "visuallyInspected": true,
+      "pngSha256": "f72ffcd7afb2f2b891061fb88995060cfbb25ece6cf988625702d504ac0f1992"
+    }
+  }
+}
