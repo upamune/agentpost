@@ -56,28 +56,31 @@ export async function unknownRecipientAdmission(env: Env, message: ForwardableEm
 async function autoCreateAdmission(env: Env, message: ForwardableEmailMessage) {
   const recipient = message.to.toLowerCase();
   const localPart = mailboxLocalPart.safeParse(recipient.slice(0, recipient.lastIndexOf("@")));
-  return localPart.success ? ensureInbox(env, message, localPart.data, AUTO_CREATED_NOTES) : null;
+  return localPart.success
+    ? ensureInbox(env, message, localPart.data, AUTO_CREATED_NOTES, "inherit")
+    : null;
 }
 
 async function catchallAdmission(env: Env, message: ForwardableEmailMessage) {
-  const inbox = await ensureInbox(env, message, CATCHALL_LOCAL_PART, CATCHALL_NOTES);
+  const inbox = await ensureInbox(env, message, CATCHALL_LOCAL_PART, CATCHALL_NOTES, "off");
   // An inbox an OAuth agent claimed under the catch-all name must not receive other mail.
   if (!inbox || inbox.owner_id !== null) return null;
-  // Unknown mail must never inherit global or per-inbox forwarding.
+  // Mail routed to the shared catch-all bypasses even an explicit forwarding override.
   return { ...inbox, forward_destination: null, catchall: true as const };
 }
 
 /**
  * Create the inbox for localPart unless its address exists, then read it through normal admission.
  * The address UNIQUE constraint makes concurrent arrivals converge on one inbox, and a disabled
- * inbox is never recreated. Forwarding starts "off" in the same atomic batch, so mail to unissued
- * addresses is not forwarded unless an administrator later opts the inbox in.
+ * inbox is never recreated. Set forwarding only for the new row so the first message uses the
+ * initial policy and concurrent arrivals cannot overwrite an existing override.
  */
 async function ensureInbox(
   env: Env,
   message: ForwardableEmailMessage,
   localPart: string,
   notes: string,
+  initialForwarding: "inherit" | "off",
 ) {
   const address = `${localPart}@${env.AGENTPOST_EMAIL_DOMAIN.toLowerCase()}`;
   const id = crypto.randomUUID();
@@ -98,7 +101,7 @@ async function ensureInbox(
       firstMessageId(message),
     ),
     env.DB.prepare(`INSERT INTO inbox_forwarding (inbox_id, mode, destination, updated_at)
-      SELECT id, 'off', NULL, ? FROM inboxes WHERE id = ?`).bind(now, id),
+      SELECT id, ?, NULL, ? FROM inboxes WHERE id = ?`).bind(initialForwarding, now, id),
   ]);
   if (created?.results.length)
     console.log(JSON.stringify({ event: "inbox_auto_created", inbox_id: id }));

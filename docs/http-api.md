@@ -120,11 +120,12 @@ Any other value is a configuration error: mail for unknown recipients fails in t
 Inboxes created by either mode:
 
 - have the lowercase address, `label` set to the local part, fixed explanatory `notes`, and no owner (only administrators see them);
-- start with forwarding mode `off`, so mail to unissued addresses is never forwarded unless an administrator later changes that inbox's forwarding;
 - report their origin in inbox details and listings as `"auto_created":{"first_received_at":<ms>,"first_message_id":"<Message-ID header of the first mail, or null>"}`. Explicitly provisioned inboxes report `"auto_created":null`;
 - have an inbox token that is never revealed. Use the admin token, or rotate the token with `POST /v1/inboxes/{inbox}/token`.
 
 The address is unique, so concurrent first arrivals create exactly one inbox and every arrival is delivered into it.
+
+With `auto_create`, new inboxes [inherit global forwarding](forwarding.md) from the first message. If there is no global destination, mail stays in the inbox. Existing overrides remain in effect. The shared `catch_all` inbox starts with forwarding off.
 
 `auto_create` requires the local part to follow the same rules as `local_part`; other recipients are rejected. Spam and mistyped addresses also create inboxes; automatic creation is not rate limited, so review and disable unwanted inboxes manually.
 

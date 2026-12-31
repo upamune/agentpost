@@ -63,7 +63,7 @@ function email(to: string, raw = mime(to), rawSize = new TextEncoder().encode(ra
     rawSize,
     canBeForwarded: true,
     setReject: vi.fn(),
-    forward: vi.fn(async () => ({ messageId: "unexpected-forward" })),
+    forward: vi.fn(async () => ({ messageId: "native-forward-test" })),
     reply: vi.fn(async () => ({ messageId: "unexpected-reply" })),
   };
 }
@@ -148,14 +148,13 @@ describe("every mode", () => {
 describe("auto_create", () => {
   const bindings = withMode("auto_create");
 
-  test("creates a dedicated inbox, delivers into it and records its origin", async () => {
-    // Global forwarding is configured, yet mail to unissued addresses must never be forwarded.
+  test("stores the first email and forwards it using the global default", async () => {
     await enableGlobalForwarding();
     const before = Date.now();
     const incoming = email("Signup.Bot@Example.com");
     await receive(incoming, bindings);
     expect(incoming.setReject).not.toHaveBeenCalled();
-    expect(incoming.forward).not.toHaveBeenCalled();
+    expect(incoming.forward).toHaveBeenCalledExactlyOnceWith(forwardTarget, expect.any(Headers));
 
     const [row] = await inboxRows();
     expect(row).toMatchObject({
@@ -167,11 +166,13 @@ describe("auto_create", () => {
     });
     expect(row!.auto_created_at).toBeGreaterThanOrEqual(before);
     expect(row!.auto_created_at).toBe(row!.created_at);
-    expect(
-      await env.DB.prepare("SELECT mode, destination FROM inbox_forwarding WHERE inbox_id = ?")
-        .bind(row!.id)
-        .first(),
-    ).toEqual({ mode: "off", destination: null });
+    expect(await (await request(`/inboxes/${row!.id}/forwarding`)).json()).toMatchObject({
+      mode: "inherit",
+      effective_destination: forwardTarget,
+    });
+    expect(await forwardingRows(row!.id)).toEqual([
+      { status: "accepted", destination: forwardTarget },
+    ]);
 
     const [message] = await messages(row!.id);
     expect(message).toMatchObject({ envelope_to: "Signup.Bot@Example.com", status: "pending" });
@@ -198,11 +199,37 @@ describe("auto_create", () => {
       mime("signup.bot@example.com", "<welcome-2@service.example>", "Second"),
     );
     await receive(later, bindings);
+    expect(later.forward).toHaveBeenCalledExactlyOnceWith(forwardTarget, expect.any(Headers));
     expect(await inboxRows()).toEqual([row]);
     expect(await messages(row!.id)).toHaveLength(2);
   });
 
+  test("inherits later global changes for new mail and respects an explicit off", async () => {
+    const to = "shop@example.com";
+    const first = email(to);
+    await receive(first, base);
+    const inbox = (await inboxByAddress(to))!;
+    expect(first.forward).not.toHaveBeenCalled();
+    expect(await forwardingRows(inbox.id)).toEqual([{ status: "skipped", destination: null }]);
+
+    await enableGlobalForwarding();
+    const duplicate = email(to);
+    await receive(duplicate, base);
+    expect(duplicate.forward).not.toHaveBeenCalled();
+    const second = email(to, mime(to, "<second@service.example>"));
+    await receive(second, base);
+    expect(second.forward).toHaveBeenCalledExactlyOnceWith(forwardTarget, expect.any(Headers));
+
+    const response = await request(`/inboxes/${inbox.id}/forwarding`, "PUT", { mode: "off" });
+    expect(response.status).toBe(200);
+    const third = email(to, mime(to, "<third@service.example>"));
+    await receive(third, base);
+    expect(third.forward).not.toHaveBeenCalled();
+    expect(await messages(inbox.id)).toHaveLength(3);
+  });
+
   test("concurrent first arrivals create exactly one inbox and keep every message", async () => {
+    await enableGlobalForwarding();
     const deliveries = Array.from({ length: 5 }, (_, index) =>
       email(
         "race@example.com",
@@ -210,7 +237,10 @@ describe("auto_create", () => {
       ),
     );
     await Promise.all(deliveries.map((delivery) => receive(delivery, bindings)));
-    for (const delivery of deliveries) expect(delivery.setReject).not.toHaveBeenCalled();
+    for (const delivery of deliveries) {
+      expect(delivery.setReject).not.toHaveBeenCalled();
+      expect(delivery.forward).toHaveBeenCalledExactlyOnceWith(forwardTarget, expect.any(Headers));
+    }
     const rows = await inboxRows();
     expect(rows).toHaveLength(1);
     expect(await messages(rows[0]!.id)).toHaveLength(5);
@@ -253,6 +283,10 @@ describe("catch_all", () => {
     ]);
     const catchall = rows[0]!;
     expect(catchall.auto_created_at).toEqual(expect.any(Number));
+    expect(await (await request(`/inboxes/${catchall.id}/forwarding`)).json()).toMatchObject({
+      mode: "off",
+      effective_destination: null,
+    });
 
     const [message] = await messages(catchall.id);
     expect(message).toMatchObject({ envelope_to: "Prio@Example.com" });

@@ -17,7 +17,7 @@
   "workflow.title": "The first email creates the inbox.",
   "workflow.example": "Interactive example · No real email",
   "workflow.label": "Email workflow steps",
-  "workflow.caption": "This example uses an admin token. By default, Agentpost creates an inbox on first delivery. Only admins have access initially, and forwarding is off. Use the IDs returned by the list commands in the following steps.",
+  "workflow.caption": "This example uses an admin token. By default, Agentpost creates an inbox on first delivery. Only admins have access initially. If you set a global forwarding destination, it gets a copy starting with the first email. Use the IDs returned by the list commands in the following steps.",
   "signup.title": "Sign up",
   "signup.description": "Pick a new address without leaving the signup page.",
   "receive.title": "Read mail",
