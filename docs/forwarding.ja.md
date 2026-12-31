@@ -1,6 +1,6 @@
 # 受信メールの転送
 
-[English](forwarding.md) | [日本語](forwarding.ja.md)
+[English](forwarding.md) | [日本語](forwarding.ja.md) | <a href="README.ja.md"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/brand/mascot/pixel/fly.png"><img align="right" src="../assets/brand/mascot/pixel/fly.webp" width="96" height="80" alt=""></picture>ガイド</a>
 
 登録先ごとのメールをAgentpostの受信箱に保存しながら、いつもの受信箱へ転送できます。全体の既定値と、受信箱ごとの継承・別宛先・転送なしを設定します。新規環境では転送は無効です。
 
