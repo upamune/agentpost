@@ -113,6 +113,40 @@ beforeEach(async () => {
 });
 
 describe("durable event history", () => {
+  test("idle token polls only authenticate and check the head, without caching access", async () => {
+    const box = await inbox();
+    const start = await poll(null, { token: box.token });
+    let queries = 0;
+    const DB = new Proxy(bindings.DB, {
+      get(target, key) {
+        if (key !== "prepare") return Reflect.get(target, key);
+        return (sql: string) => {
+          queries++;
+          return target.prepare(sql);
+        };
+      },
+    });
+    const check = (cursor: string) =>
+      app.request(
+        "/v1/events/poll",
+        {
+          method: "POST",
+          headers: { Authorization: "Bearer " + box.token, "Content-Type": "application/json" },
+          body: JSON.stringify({ name: "message.received", cursor, maxAgeMs: 60_000 }),
+        },
+        { ...bindings, DB },
+      );
+    const idle = eventPollPageSchema.parse(await (await check(start.cursor)).json());
+    expect(idle).toMatchObject({ events: [], hasMore: false, truncated: false, nextPollMs: 5000 });
+    expect(idle.cursor).not.toBe(start.cursor);
+    expect(queries).toBe(2);
+    const id = await incoming(box);
+    const next = eventPollPageSchema.parse(await (await check(idle.cursor)).json());
+    expect(next.events.map((event) => event.data.message_id)).toEqual([id]);
+    await bindings.DB.prepare("UPDATE inboxes SET active=0 WHERE id=?").bind(box.id).run();
+    expect((await check(next.cursor)).status).toBe(401);
+  });
+
   test("null cursor starts now and replays subsequent events without bodies or duplicate emissions", async () => {
     const box = await inbox();
     await incoming(box);

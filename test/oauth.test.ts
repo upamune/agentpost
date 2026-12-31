@@ -7,6 +7,7 @@ import type { JWTPayload } from "jose";
 import { beforeAll, beforeEach, afterEach, expect, test, vi } from "vitest";
 import { z } from "zod";
 import worker from "../src/index";
+import { sha256 } from "../src/common";
 import type { Env } from "../src/types";
 import { eventPollPageSchema } from "../src/event-schema";
 
@@ -674,4 +675,84 @@ test("the real MCP OAuth client discovers the AS and completes a PKCE exchange b
     await first.close();
     await second.close();
   }
+});
+
+test("both mail feeds enforce ownership and active state across pages, filters and token rotation", async () => {
+  const boxes = await Promise.all([create(), create(), create("bob"), create()]);
+  const ids = boxes.map((_, i) => String(i + 1).padStart(64, "0"));
+  const sends = boxes.map(() => crypto.randomUUID());
+  for (const [i, box] of boxes.entries()) {
+    await bindings.DB.batch([
+      bindings.DB.prepare(
+        "INSERT INTO messages (id,inbox_id,raw_key,envelope_from,envelope_to,created_at) VALUES (?,?,?,'sender@example.net',?,500)",
+      ).bind(ids[i], box.id, "raw/" + ids[i], box.address),
+      bindings.DB.prepare(
+        "INSERT INTO outbox(id,inbox_id,idempotency_key,payload,payload_hash,available_at,created_at,updated_at) VALUES(?,?,?,?, 'hash',0,?,0)",
+      ).bind(
+        sends[i],
+        box.id,
+        "key",
+        JSON.stringify({
+          subject: "hello",
+          to: ["to@example.test"],
+          text: "private text",
+          html: "private HTML",
+        }),
+        i,
+      ),
+    ]);
+  }
+  await bindings.DB.prepare("UPDATE inboxes SET active=0 WHERE id=?").bind(boxes[3].id).run();
+  const alice = await jwt();
+  const operator = await jwt("operator");
+  const token = "inbox-token-test-mail-feed".repeat(2);
+  await bindings.DB.prepare("UPDATE inboxes SET token_hash=? WHERE id=?")
+    .bind(await sha256(token), boxes[0].id)
+    .run();
+  for (const folder of ["inbox", "outbox"]) {
+    const path = "/v1/mail/" + folder;
+    const page = async (suffix = "", assertion = alice) => {
+      const response = await api(path + suffix, { assertion });
+      expect(response.status).toBe(200);
+      const result = await response.json<{
+        items: { inbox_id: string; address: string }[];
+        next_cursor: string | null;
+      }>();
+      expect(JSON.stringify(result)).not.toContain("private");
+      return result;
+    };
+    const first = await page("?limit=1");
+    expect(first.items).toMatchObject([{ inbox_id: boxes[1].id, address: boxes[1].address }]);
+    expect(first.next_cursor).toBeTruthy();
+    const second = await page("?limit=1&cursor=" + first.next_cursor, await jwt());
+    expect(second.items).toMatchObject([{ inbox_id: boxes[0].id }]);
+    expect(second.next_cursor).toBeNull();
+    if (folder === "outbox")
+      expect(second.items[0]).toMatchObject({
+        to: ["to@example.test"],
+        subject: "hello",
+        idempotency_key: "key",
+      });
+    expect((await page("", operator)).items.map((x) => x.inbox_id)).toEqual(
+      boxes
+        .slice(0, 3)
+        .reverse()
+        .map((x) => x.id),
+    );
+    expect((await page("?inbox_id=" + boxes[2].id)).items).toEqual([]);
+    expect((await page("?inbox_id=" + boxes[1].id)).items).toHaveLength(1);
+    const access = { token, settings: bindings };
+    expect(await (await api(path, access)).json()).toMatchObject({
+      items: [{ inbox_id: boxes[0].id }],
+    });
+    expect(await (await api(path + "?inbox_id=" + boxes[1].id, access)).json()).toMatchObject({
+      items: [],
+    });
+    expect((await api(path + "?cursor=bad", access)).status).toBe(400);
+    expect((await api(path + "?inbox_id=", access)).status).toBe(400);
+  }
+  await bindings.DB.prepare("UPDATE inboxes SET token_hash = 'rotated' WHERE id = ?")
+    .bind(boxes[0].id)
+    .run();
+  expect((await api("/v1/mail/inbox", { token, settings: bindings })).status).toBe(401);
 });

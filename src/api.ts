@@ -19,6 +19,7 @@ import { authenticate, canAccessInbox } from "./auth";
 import type { Principal } from "./auth";
 import { authConfiguration } from "./auth-config";
 import { inboxInputSchema, inboxMetadataSchema } from "./inbox-schema";
+import { mailFeed } from "./mail-feed";
 import {
   inboxCreationMetadata,
   listInboxMetadata,
@@ -402,20 +403,40 @@ app.post("/v1/inboxes/:inbox/token", async (context) => {
   return context.json({ id: context.get("inbox").id, token });
 });
 
-function messagePagination(context: Context<Bindings>) {
+function messagePagination(context: Context<Bindings>, outbox = false) {
   const limit = pageLimit(context.req.query("limit"));
   const cursor = context.req.query("cursor");
-  if (cursor && !/^\d+:[a-f0-9]{64}$/.test(cursor)) throw new ApiError(400, "Invalid pagination");
-  const [time, id] = cursor?.split(":") ?? [String(Number.MAX_SAFE_INTEGER), "~"];
-  return { limit, time: Number(time), id };
+  if (cursor === undefined) return { limit, time: Number.MAX_SAFE_INTEGER, id: "~" };
+  const match = /^(\d+):([a-f0-9-]+)$/.exec(cursor);
+  if (!match || !Number.isSafeInteger(Number(match[1])))
+    throw new ApiError(400, "Invalid pagination");
+  const valid = outbox ? z.uuid().safeParse(match[2]).success : /^[a-f0-9]{64}$/.test(match[2]);
+  if (!valid) throw new ApiError(400, "Invalid pagination");
+  return { limit, time: Number(match[1]), id: match[2] };
 }
+
+app.get("/v1/mail/:folder{inbox|outbox}", async (context) => {
+  const sent = context.req.param("folder") === "outbox";
+  const inbox = z.uuid().optional().safeParse(context.req.query("inbox_id"));
+  if (!inbox.success) throw new ApiError(400, "Invalid inbox ID");
+  const page = messagePagination(context, sent);
+  return context.json(
+    await mailFeed(
+      context.env,
+      context.get("principal"),
+      sent ? "outbox" : "messages",
+      page,
+      inbox.data,
+    ),
+  );
+});
 
 app.get("/v1/inboxes/:inbox/messages", async (context) => {
   const { limit, time, id } = messagePagination(context);
   const rows = await context.env.DB.prepare(
-    "SELECT id, envelope_from, envelope_to, subject, status, error, created_at FROM messages WHERE inbox_id = ? AND (created_at < ? OR (created_at = ? AND id < ?)) ORDER BY created_at DESC, id DESC LIMIT ?",
+    "SELECT id, envelope_from, envelope_to, subject, status, error, created_at FROM messages WHERE inbox_id = ? AND (created_at, id) < (?, ?) ORDER BY created_at DESC, id DESC LIMIT ?",
   )
-    .bind(context.get("inbox").id, time, time, id, limit)
+    .bind(context.get("inbox").id, time, id, limit)
     .all<Message>();
   const last = rows.results.at(-1);
   return context.json({

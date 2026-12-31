@@ -116,7 +116,7 @@ function subscriptionInbox(principal: Principal, query: EventQuery): string | nu
 }
 
 function assertTokenSubscription(principal: Principal, requested: string | undefined): void {
-  if (requested && requested !== principal.inboxId)
+  if (!principal.inboxId || (requested && requested !== principal.inboxId))
     throw new EventQueryError(403, "Subscription is outside the token's inbox scope");
 }
 
@@ -124,13 +124,16 @@ async function authorizeSubscription(env: Env, principal: Principal, query: Even
   if (!EVENT_NAMES.some((name) => name === query.name))
     throw new EventQueryError(404, "Event type not found");
   const inboxId = subscriptionInbox(principal, query);
-  if (inboxId) {
-    const inbox = await env.DB.prepare("SELECT * FROM inboxes WHERE id = ? AND active = 1")
-      .bind(inboxId)
-      .first<Inbox>();
-    if (!inbox || !canAccessInbox(principal, inbox))
-      throw new EventQueryError(403, "Inbox is disabled or unavailable");
-  }
+  // The API authenticates every poll, including internal stream polls, by
+  // looking up the current token hash on an active inbox. Never cache that grant.
+  if (!inboxId || inboxId === principal.inboxId) return inboxId;
+  const inbox = await env.DB.prepare(
+    "SELECT id, active, owner_id FROM inboxes WHERE id = ? AND active = 1",
+  )
+    .bind(inboxId)
+    .first<Pick<Inbox, "id" | "active" | "owner_id">>();
+  if (!inbox || !canAccessInbox(principal, inbox))
+    throw new EventQueryError(403, "Inbox is disabled or unavailable");
   return inboxId;
 }
 
@@ -159,22 +162,22 @@ export async function pollEvents(
     JSON.stringify({ principal: principal.tokenHash, name: query.name, inboxId }),
   );
   const head = await eventHead(env);
-  if (query.cursor == null) {
+  const position = query.cursor == null ? head : await readCursor(env, scope, query.cursor);
+  // A position beyond the head indicates a restore/reset. Report the gap even
+  // when there are no events to return.
+  if (position >= head) {
     const cursor = await makeCursor(env, scope, head);
     return {
       events: [],
       cursor,
       startCursor: cursor,
       eventCursors: [],
-      truncated: false,
+      truncated: position > head,
       hasMore: false,
       nextPollMs: 5000,
     };
   }
-  let position = await readCursor(env, scope, query.cursor);
-  // A cursor ahead of the database indicates restore/reset: report a gap rather than skip forever.
-  let truncated = position > head;
-  if (truncated) position = head;
+  let truncated = false;
   const floor = query.maxAgeMs === undefined ? null : Date.now() - query.maxAgeMs;
   if (floor !== null) {
     const skipped = await env.DB.prepare(
@@ -182,7 +185,7 @@ export async function pollEvents(
     )
       .bind(position, head, query.name, ...inboxFilter.values, floor)
       .first();
-    truncated ||= Boolean(skipped);
+    truncated = Boolean(skipped);
   }
   const rows = await env.DB.prepare(
     `SELECT seq, id, name, data, created_at FROM events WHERE seq > ? AND seq <= ? AND name = ?${inboxFilter.sql} AND (? IS NULL OR created_at >= ?) ORDER BY seq LIMIT ?`,

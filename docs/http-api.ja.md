@@ -23,6 +23,8 @@ APIは選択した[認証方式](authentication.ja.md)を使います。トー�
 | PATCH  | `/v1/inboxes/{inbox}`                                        | `{"active":false}`などで有効状態を変更（管理者）          |
 | PATCH  | `/v1/inboxes/{inbox}/metadata`                               | ラベル・メモ・URLを編集（管理者 / OAuth所有者）           |
 | POST   | `/v1/inboxes/{inbox}/token`                                  | 受信箱トークンの再発行（管理者）                          |
+| GET    | `/v1/mail/inbox?limit=25&cursor=...`                         | 有効な受信箱を横断した受信メールの概要                    |
+| GET    | `/v1/mail/outbox?limit=25&cursor=...`                        | 有効な受信箱を横断した送信要求の概要                      |
 | GET    | `/v1/inboxes/{inbox}/messages?limit=25&cursor=...`           | 受信一覧                                                  |
 | GET    | `/v1/inboxes/{inbox}/messages/{message}`                     | 本文と添付情報                                            |
 | GET    | `/v1/inboxes/{inbox}/messages/{message}/raw`                 | 元の`.eml`                                                |
@@ -39,7 +41,10 @@ APIは選択した[認証方式](authentication.ja.md)を使います。トー�
 | GET    | `/v1/health`                                                 | ストレージ疎通、滞留、要確認件数（管理者）                |
 
 一覧の`limit`は1〜100、既定値は25です。
-受信一覧の続きは応答の`next_cursor`、受信箱と送信要求の一覧の続きは`next_offset`を使って取得します。
+受信一覧と横断一覧の続きには`next_cursor`、受信箱一覧と受信箱別の送信要求一覧には`next_offset`を使います。
+
+`/v1/mail/`の両一覧は、作成日時、IDの降順で`items`を返します。`next_cursor`がnullになるまで、同じフォルダーと絞り込み条件のまま値を`cursor`に渡します。対象は有効な受信箱のうち、管理者はすべて、OAuth agentは自分が所有するもの、受信箱トークンはその受信箱だけです。任意の`inbox_id`（UUID）で絞り込めます。参照できない受信箱を指定すると空の一覧を返します。各項目には`id`、`inbox_id`、`address`、`created_at`、`status`、`subject`が含まれます。受信一覧には`envelope_from`、送信要求一覧には`to`と`idempotency_key`も含まれます。本文やプロバイダーの応答は受信箱別の詳細APIで取得します。
+
 イベントの入力とカーソルの仕様は[MCPとEventsの対応範囲](mcp-events.ja.md)を参照してください。
 
 ## 受信箱を発行する

@@ -12,7 +12,10 @@ export interface Principal {
   ownerId?: string;
 }
 
-export function canAccessInbox(principal: Principal, inbox: Inbox): boolean {
+export function canAccessInbox(
+  principal: Principal,
+  inbox: Pick<Inbox, "id" | "active" | "owner_id">,
+): boolean {
   return (
     principal.admin ||
     (Boolean(inbox.active) &&

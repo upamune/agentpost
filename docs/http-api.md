@@ -19,6 +19,8 @@ An admin token provisions and administers inboxes and can access every inbox. An
 | PATCH  | `/v1/inboxes/{inbox}`                                        | Set activity, e.g. `{"active":false}` (admin)         |
 | PATCH  | `/v1/inboxes/{inbox}/metadata`                               | Edit label, notes, URLs (admin / OAuth owner)         |
 | POST   | `/v1/inboxes/{inbox}/token`                                  | Rotate inbox token (admin)                            |
+| GET    | `/v1/mail/inbox?limit=25&cursor=...`                         | Received summaries across active inboxes              |
+| GET    | `/v1/mail/outbox?limit=25&cursor=...`                        | Sent request summaries across active inboxes          |
 | GET    | `/v1/inboxes/{inbox}/messages?limit=25&cursor=...`           | List received messages                                |
 | GET    | `/v1/inboxes/{inbox}/messages/{message}`                     | Parsed body and attachment metadata                   |
 | GET    | `/v1/inboxes/{inbox}/messages/{message}/raw`                 | Original `.eml`                                       |
@@ -34,7 +36,11 @@ An admin token provisions and administers inboxes and can access every inbox. An
 | GET    | `/v1/domain/check`                                           | Read-only domain DNS/provider diagnostics (admin)     |
 | GET    | `/v1/health`                                                 | Storage access, backlog, and attention counts (admin) |
 
-List limits range from 1 to 100, default 25. Use `next_cursor` for inbound message pagination and `next_offset` for inbox/outbox pagination. See [MCP and Events](mcp-events.md) for event inputs and cursor behavior. The CLI/stdio MCP client bounds successful JSON responses at 64 MiB; reduce the page limit for unusually large outbox pages.
+List limits range from 1 to 100, default 25. Use `next_cursor` for received messages and both mail feeds. Use `next_offset` for the inbox directory and per-inbox outbox list.
+
+Both `/v1/mail/` feeds return `items` ordered by descending creation time and ID. Pass `next_cursor` as `cursor` with the same folder and filter until it is null. Administrators see all active inboxes, OAuth agents see their own active inboxes, and an inbox token sees only its active inbox. Optional `inbox_id` (UUID) narrows the results. An unavailable inbox yields an empty page. Each item includes `id`, `inbox_id`, `address`, `created_at`, `status` and `subject`. Received items include `envelope_from`. Outbox items include `to` and `idempotency_key`. Use the per-inbox detail endpoints to fetch bodies or provider results.
+
+See [MCP and Events](mcp-events.md) for event inputs and cursor behavior. The CLI/stdio MCP client bounds successful JSON responses at 64 MiB; reduce the page limit for unusually large outbox pages.
 
 ## Provision an inbox
 

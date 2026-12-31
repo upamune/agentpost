@@ -20,7 +20,12 @@ const createdSchema = Schema.Struct({
   address: Schema.String,
   token: Schema.optional(Schema.String),
 });
+const source = {
+  inbox_id: Schema.String,
+  address: Schema.String,
+};
 const received = Schema.Struct({
+  ...source,
   id: Schema.String,
   created_at: Schema.Number,
   envelope_from: Schema.String,
@@ -63,9 +68,18 @@ const outgoing = Schema.Struct({
     text: Schema.String,
   }),
 });
+const sentSummary = Schema.Struct({
+  ...source,
+  id: Schema.String,
+  created_at: Schema.Number,
+  idempotency_key: Schema.String,
+  status: outgoing.fields.status,
+  to: Schema.Array(Schema.String),
+  subject: Schema.String,
+});
 const outbox = Schema.Struct({
-  items: Schema.Array(outgoing),
-  next_offset: Schema.NullOr(Schema.Number),
+  items: Schema.Array(sentSummary),
+  next_cursor: Schema.NullOr(Schema.String),
 });
 
 const errors: Record<number, string> = {
@@ -89,8 +103,15 @@ export class MailError extends Error {
 const inboxPath = (id: string) => "/v1/inboxes/" + encodeURIComponent(id);
 const messagePath = (box: Box, id: string) =>
   inboxPath(box.id) + "/messages/" + encodeURIComponent(id);
-function outboxMail(box: Box, row: typeof outgoing.Type): Mail {
-  const { to, subject, text } = row.payload;
+function sourceBox(row: { inbox_id: string; address: string }): Box {
+  return { id: row.inbox_id, address: row.address };
+}
+function outboxMail(
+  box: Box,
+  row: Omit<typeof outgoing.Type, "payload">,
+  content: { to: readonly string[]; subject: string; text?: string },
+): Mail {
+  const { to, subject, text } = content;
   return {
     id: row.id,
     box,
@@ -107,10 +128,9 @@ function outboxMail(box: Box, row: typeof outgoing.Type): Mail {
     key: row.idempotency_key,
   };
 }
-export type Cursors = Record<string, number | string | null>;
 export interface Page {
   mail: Mail[];
-  next?: Cursors;
+  next?: string;
 }
 
 // Preserve typed errors across the Effect / Query boundary without exposing response bodies.
@@ -165,45 +185,42 @@ export function mailApi({ token, inbox }: Credentials) {
     if (inbox) return { items: [await json(boxSchema, inboxPath(inbox))], next_offset: null };
     return json(boxesSchema, "/v1/inboxes?limit=8&offset=" + offset);
   }
-  async function list(boxes: Box[], sent: boolean, cursors: Cursors): Promise<Page> {
-    const next: Cursors = {};
-    const batches = await Promise.all(
-      boxes.map(async (box): Promise<Mail[]> => {
-        const cursor = cursors[box.id];
-        if (cursor === null) {
-          next[box.id] = null;
-          return [];
-        }
-        const path = inboxPath(box.id);
-        if (sent) {
-          const page = await json(outbox, path + "/outbox?limit=25&offset=" + (cursor ?? 0));
-          next[box.id] = page.next_offset;
-          return page.items.map((row) => outboxMail(box, row));
-        }
-        const page = await json(
-          messages,
-          path + "/messages?limit=25" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""),
-        );
-        next[box.id] = page.next_cursor;
-        return page.items.map((row) => ({
-          id: row.id,
-          box,
-          date: row.created_at,
-          status: row.status,
-          name: row.envelope_from.split("@")[0],
-          from: row.envelope_from,
-          subject: row.subject,
-          folder: "Inbox",
-          files: [],
-        }));
-      }),
-    );
+  async function list(sent: boolean, address?: string, cursor?: string): Promise<Page> {
+    const params = new URLSearchParams({ limit: "25" });
+    const filter = inbox || address;
+    if (filter) params.set("inbox_id", filter);
+    if (cursor) params.set("cursor", cursor);
+    if (sent) {
+      const page = await json(outbox, "/v1/mail/outbox?" + params);
+      return {
+        mail: page.items.map((row) => outboxMail(sourceBox(row), row, row)),
+        next: page.next_cursor ?? undefined,
+      };
+    }
+    const page = await json(messages, "/v1/mail/inbox?" + params);
     return {
-      mail: batches.flat(),
-      next: Object.values(next).some((value) => value !== null) ? next : undefined,
+      mail: page.items.map((row) => ({
+        id: row.id,
+        box: sourceBox(row),
+        date: row.created_at,
+        status: row.status,
+        name: row.envelope_from.split("@")[0],
+        from: row.envelope_from,
+        subject: row.subject,
+        folder: "Inbox",
+        files: [],
+      })),
+      next: page.next_cursor ?? undefined,
     };
   }
   async function detail(item: Mail): Promise<Partial<Mail>> {
+    if (item.folder === "Outbox") {
+      const row = await json(
+        outgoing,
+        inboxPath(item.box.id) + "/outbox/" + encodeURIComponent(item.id),
+      );
+      return { text: row.payload.text, status: row.status };
+    }
     const data = await json(content, messagePath(item.box, item.id));
     const parsed = data.content;
     if (!parsed) return { status: data.status };
@@ -225,7 +242,7 @@ export function mailApi({ token, inbox }: Credentials) {
       : { text, subject, to: to.split(",").map((address) => address.trim()) };
     const result = await json(outgoing, url, body, key);
     if (result.idempotency_key !== key) throw new MailError(0, "Unexpected send key.");
-    return outboxMail(box, result);
+    return outboxMail(box, result, result.payload);
   }
   function download(item: Mail, index?: number) {
     const suffix = index === undefined ? "/raw" : "/attachments/" + index;

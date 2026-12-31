@@ -26,7 +26,7 @@ Reviewed on 2026-10-27 against Cloudflare's current documentation. This is a sou
 
 ## Limits and operations
 
-Workers Paid is required by the supported deployment. D1 currently permits 1,000 queries per paid invocation versus 50 on Free. A raw-repair page remains bounded at 100 objects; the existing repair uses at most four D1 calls per object plus cursor operations. Recovery fan-out and publication scans are bounded, and each queue batch contains at most 100 small identifiers, well below the 256 KB API limit. These bounds are not a throughput or latency guarantee: measure production query duration, rows read/written, backlog age and CPU time as traffic grows.
+Workers Paid is required by the supported deployment. D1 currently permits 1,000 queries per paid invocation versus 50 on Free. A raw-repair page remains bounded at 100 objects; a fully indexed page with valid metadata takes one lookup and two cursor operations. Objects that need repair still use the individual recovery path. Recovery fan-out and publication scans are bounded, and each queue batch contains at most 100 small identifiers, well below the 256 KB API limit. These bounds are not a throughput or latency guarantee: measure production query duration, rows read/written, backlog age and CPU time as traffic grows.
 
 Apply all D1 migrations, including `0009_recovery_indexes.sql`, before deploying. Index construction can take time on a large database; rehearse the migration against staging data and inspect query metrics. Existing rows, idempotency keys and send claims are retained. Resource names/bindings and DLQs stay compatible with the previous configuration; no additional queue is required.
 

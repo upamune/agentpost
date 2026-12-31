@@ -163,4 +163,4 @@ Apply `0007_forwarding.sql` before this Worker upgrade, even when forwarding sta
 
 ## Storage and queue upgrade
 
-Apply all D1 migrations including `0009_recovery_indexes.sql` before upgrading the Worker. No new queue or binding is needed. Mail consumers now process one job per invocation with concurrency four; both queue batch timeouts are one second. Existing inbox coordination remains in force. Review the [audit and operational limits](cloudflare-audit.md), and configure Cron-failure, backlog-age and DLQ monitoring.
+Apply all D1 migrations through `0011_mail_feed.sql` before upgrading the Worker. The new indexes order received and sent messages across inboxes. Allow time for index creation on large databases. No new queue or binding is needed. Mail consumers now process one job per invocation with concurrency four; both queue batch timeouts are one second. Existing inbox coordination remains in force. Review the [audit and operational limits](cloudflare-audit.md), and configure Cron-failure, backlog-age and DLQ monitoring.

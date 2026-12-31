@@ -1,20 +1,22 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Cursors, MailApi, Page } from "./api";
+import type { MailApi, Page } from "./api";
 import type { Box, Draft, Flags, Mail, Mailbox, Folder } from "./model";
 
 type Addresses = Awaited<ReturnType<MailApi["addresses"]>>;
 export type Session = { api: MailApi; initial: Addresses };
 
-function useMessages(api: MailApi | undefined, boxes: Box[], sent: boolean, enabled: boolean) {
-  const key = ["mail", sent ? "outbox" : "inbox", boxes.map((box) => box.id)];
+const detailKey = (item?: Mail) => ["message", item?.id, item?.status];
+
+function useMessages(api: MailApi | undefined, sent: boolean, enabled: boolean, address?: string) {
+  const key = ["mail", sent ? "outbox" : "inbox", address ?? null];
   return useInfiniteQuery({
     queryKey: key,
-    enabled: Boolean(api) && !!boxes.length && enabled,
-    initialPageParam: {} as Cursors,
+    enabled: Boolean(api) && enabled,
+    initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }): Promise<Page> => {
       if (!api) throw new Error("Connect first.");
-      return api.list(boxes, sent, pageParam);
+      return api.list(sent, address, pageParam);
     },
     getNextPageParam: (page) => page.next,
   });
@@ -25,11 +27,12 @@ export function useMailbox(
   session: Session | undefined,
   folder: Folder,
   activeId?: string,
+  address?: string,
 ) {
   const api = session?.api;
   const client = useQueryClient();
   const [created, setCreated] = useState<Box[]>([]);
-  const [flags, setFlags] = useState<Record<string, Partial<Flags>>>({});
+  const [marked, setMarked] = useState(new Map<string, { item: Mail; patch: Partial<Flags> }>());
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [sent, setSent] = useState<Mail[]>([]);
   const addresses = useInfiniteQuery({
@@ -43,40 +46,73 @@ export function useMailbox(
     },
     getNextPageParam: (page) => page.next_offset ?? undefined,
   });
-  const loaded = session
-    ? (addresses.data?.pages.flatMap((page) => page.items).filter((box) => box.active) ?? [])
-    : sample.boxes;
-  const boxes = Array.from(new Map([...loaded, ...created].map((box) => [box.id, box])).values());
-  const inbox = useMessages(api, boxes, false, true);
-  const outbox = useMessages(api, boxes, true, folder === "Outbox");
-  const source = folder === "Outbox" ? outbox : inbox;
-  const records = new Map<string, Mail>();
-  for (const message of session ? [] : sample.mail) records.set(message.id, message);
-  for (const item of sent) records.set(item.id, item);
-  for (const query of [inbox, outbox]) {
-    for (const page of query.data?.pages ?? []) {
-      for (const item of page.mail) records.set(item.id, item);
+  const isSent = folder === "Outbox";
+  const inbox = useMessages(api, false, !address && !isSent);
+  const outbox = useMessages(api, true, !address && isSent);
+  const scoped = useMessages(api, isSent, !!address, address);
+  const source = address ? scoped : isSent ? outbox : inbox;
+  const records = useMemo(() => {
+    const result = new Map<string, Mail>();
+    for (const message of api ? [] : sample.mail) result.set(message.id, message);
+    for (const item of sent) result.set(item.id, item);
+    // Keep local folders accessible after leaving an address whose messages
+    // fall outside the loaded pages of the combined feed.
+    for (const { item, patch } of marked.values()) {
+      if (patch.star || patch.folder) result.set(item.id, item);
     }
-  }
+    for (const data of [inbox.data, outbox.data, address ? scoped.data : undefined]) {
+      for (const page of data?.pages ?? []) {
+        for (const item of page.mail) result.set(item.id, item);
+      }
+    }
+    return result;
+  }, [api, sample.mail, sent, marked, inbox.data, outbox.data, scoped.data, address]);
+  const boxes = useMemo(() => {
+    const loaded = api
+      ? (addresses.data?.pages.flatMap((page) => page.items).filter((box) => box.active) ?? [])
+      : sample.boxes;
+    const byId = new Map([...loaded, ...created].map((box) => [box.id, box]));
+    // The newest message can belong to an address outside the sidebar page.
+    for (const { box } of records.values()) byId.set(box.id, box);
+    return Array.from(byId.values());
+  }, [api, addresses.data, sample.boxes, created, records]);
   const active = activeId ? records.get(activeId) : undefined;
   const details = useQuery({
-    queryKey: ["message", activeId],
-    enabled: !!api && !!active && active.folder !== "Outbox",
+    queryKey: detailKey(active),
+    enabled: !!api && !!active,
     queryFn: () => {
       if (!api || !active) throw new Error("Choose a message.");
       return api.detail(active);
     },
-    staleTime: (query) => (query.state.data?.status === "ready" ? Infinity : 0),
+    staleTime: (query) => {
+      const status = query.state.data?.status;
+      return status === "ready" ||
+        status === "accepted" ||
+        (active?.folder === "Outbox" && status === "failed")
+        ? Infinity
+        : 0;
+    },
   });
-  const mail = Array.from(records.values(), (item) => ({
-    ...item,
-    ...(api ? client.getQueryData<Partial<Mail>>(["message", item.id]) : undefined),
-    ...flags[item.id],
-  }));
+  const mail = useMemo(
+    () =>
+      Array.from(records.values(), (item) => ({
+        ...item,
+        ...(item.id === activeId
+          ? details.data
+          : api && client.getQueryData<Partial<Mail>>(detailKey(item))),
+        ...marked.get(item.id)?.patch,
+      })),
+    [records, activeId, details.data, api, client, marked],
+  );
   const update = (items: Mail[], patch: Partial<Flags>) =>
-    setFlags((previous) => {
-      const result = { ...previous };
-      for (const item of items) result[item.id] = { ...previous[item.id], ...patch };
+    setMarked((previous) => {
+      const result = new Map(previous);
+      for (const item of items) {
+        result.set(item.id, {
+          item: records.get(item.id) ?? item,
+          patch: { ...previous.get(item.id)?.patch, ...patch },
+        });
+      }
       return result;
     });
   const create = useMutation({

@@ -23,7 +23,7 @@ import { KeyHint, ShortcutHint } from "./shortcut-hint";
 import { ariaKeys } from "@/mail/shortcuts";
 import { Tool } from "./controls";
 import type { Panel } from "./panels";
-import type { RefObject } from "react";
+import { useMemo, type RefObject } from "react";
 
 const icons = { Inbox, Starred: Star, Archive, Drafts: FileText, Outbox: Send, Trash: Trash2 };
 interface HeaderProps {
@@ -151,7 +151,16 @@ export function Sidebar({
   close,
 }: SidebarProps) {
   const trap = useFocusTrap(drawer);
-  const unread = mail.filter((item) => item.folder === "Inbox" && !item.read);
+  const unread = useMemo(() => {
+    const byBox = new Map<string, number>();
+    let total = 0;
+    for (const item of mail) {
+      if (item.folder !== "Inbox" || item.read) continue;
+      total++;
+      byBox.set(item.box.id, (byBox.get(item.box.id) ?? 0) + 1);
+    }
+    return { byBox, total };
+  }, [mail]);
   return (
     <>
       <button className="backdrop" aria-label="Close sidebar" onClick={close} />
@@ -170,7 +179,7 @@ export function Sidebar({
         <nav aria-label="Folders">
           {folders.map((name) => {
             const Icon = icons[name];
-            const count = name === "Inbox" ? unread.length : name === "Drafts" ? drafts : 0;
+            const count = name === "Inbox" ? unread.total : name === "Drafts" ? drafts : 0;
             return (
               <button
                 key={name}
@@ -190,7 +199,7 @@ export function Sidebar({
         </div>
         <nav aria-label="Addresses">
           {boxes.map((box) => {
-            const count = unread.filter((item) => item.box.id === box.id).length;
+            const count = unread.byBox.get(box.id) ?? 0;
             return (
               <button
                 key={box.id}

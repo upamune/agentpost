@@ -73,7 +73,8 @@ it("refreshes an empty connected account and prevents duplicate sends after losi
       connected = true;
       return Response.json({ items, next_offset: null });
     }
-    if (path.endsWith("/messages?limit=25")) return Response.json({ items: [], next_cursor: null });
+    if (path.endsWith("/mail/inbox?limit=25"))
+      return Response.json({ items: [], next_cursor: null });
     calls.push(options);
     throw new Error("Offline");
   });
@@ -264,11 +265,13 @@ it("loads the actual Reply-To before composing from a received message menu", as
         items: [{ id: "live", address: "robot@example.test", active: 1 }],
         next_offset: null,
       });
-    if (path.endsWith("/messages?limit=25"))
+    if (path.endsWith("/mail/inbox?limit=25"))
       return Response.json({
         items: [
           {
             id: "note",
+            inbox_id: "live",
+            address: "robot@example.test",
             envelope_from: "bounce@example.test",
             subject: "Ticket update",
             created_at: Date.now(),
@@ -297,4 +300,106 @@ it("loads the actual Reply-To before composing from a received message menu", as
   await user.click(menu.getByRole("menuitem", { name: "Reply" }));
   await screen.findByDisplayValue("help@example.test");
   expect(fetcher).toHaveBeenCalledTimes(3);
+});
+
+it("loads 64 addresses without refetching mail and opens messages outside the first address page", async () => {
+  const calls: string[] = [];
+  vi.stubGlobal("fetch", async (path: string) => {
+    calls.push(path);
+    const url = new URL(path, "https://example.test");
+    if (url.pathname === "/v1/inboxes") {
+      const offset = Number(url.searchParams.get("offset"));
+      const items = Array.from({ length: 8 }, (_, i) => ({
+        id: "box-" + (offset + i),
+        address: "team" + (offset + i) + "@example.test",
+        active: 1,
+      }));
+      return Response.json({ items, next_offset: offset < 56 ? offset + 8 : null });
+    }
+    if (url.pathname === "/v1/mail/inbox") {
+      const scoped = url.searchParams.get("inbox_id");
+      return Response.json({
+        items: [
+          {
+            id: scoped ? "older" : "recent",
+            inbox_id: scoped ?? "box-63",
+            address: scoped ? "team0@example.test" : "team63@example.test",
+            subject: scoped ? "Scoped note" : "Recent delivery",
+            envelope_from: "a@example.test",
+            status: "ready",
+            created_at: 100,
+          },
+        ],
+        next_cursor: null,
+      });
+    }
+    if (path === "/v1/inboxes/box-63/messages/recent")
+      return Response.json({
+        status: "ready",
+        content: { text: "Delivery body", html: "", attachments: [] },
+      });
+    throw new Error("Unexpected request");
+  });
+  const user = setup();
+  await user.click(await button("Demo"));
+  await user.click(await button("Connect"));
+  await user.click(await button(/Recent delivery/));
+  await screen.findByText("Delivery body");
+  expect(document.querySelector("article")?.textContent).toContain("team63@example.test");
+  for (let i = 1; i < 8; i++) {
+    await user.click(await button("Load more addresses"));
+    await button("team" + 8 * i);
+  }
+  expect(calls).toHaveLength(10);
+  expect(calls.filter((path) => path.startsWith("/v1/mail/"))).toHaveLength(1);
+  expect(screen.getByText("Delivery body")).toBeDefined();
+  await user.click(await button("team0"));
+  await button(/Scoped note/);
+  expect(calls.at(-1)).toBe("/v1/mail/inbox?limit=25&inbox_id=box-0");
+});
+
+it("loads older sent summaries once and uses the detail response for a changed outcome", async () => {
+  const calls: string[] = [];
+  const box = { id: "live", address: "team@example.test", active: 1 };
+  const send = {
+    id: "letter",
+    inbox_id: box.id,
+    address: box.address,
+    to: ["someone@example.test"],
+    created_at: 100,
+    subject: "A delivery",
+    status: "pending",
+    idempotency_key: "send-key",
+  };
+  vi.stubGlobal("fetch", async (path: string) => {
+    calls.push(path);
+    if (path.startsWith("/v1/inboxes?")) return Response.json({ items: [box], next_offset: null });
+    if (path === "/v1/mail/inbox?limit=25") return Response.json({ items: [], next_cursor: null });
+    if (path === "/v1/mail/outbox?limit=25")
+      return Response.json({ items: [send], next_cursor: "100:letter" });
+    if (path === "/v1/mail/outbox?limit=25&cursor=100%3Aletter")
+      return Response.json({
+        items: [{ ...send, id: "earlier", subject: "Earlier delivery", created_at: 50 }],
+        next_cursor: null,
+      });
+    if (path === "/v1/inboxes/live/outbox/letter")
+      return Response.json({
+        ...send,
+        status: "unknown",
+        payload: { ...send, text: "Request body" },
+      });
+    throw new Error("Unexpected request");
+  });
+  const user = setup();
+  await user.click(await button("Demo"));
+  await user.click(await button("Connect"));
+  await user.click(await button("Outbox"));
+  await user.click(await button("Load older mail"));
+  await button(/Earlier delivery/);
+  expect(calls).toHaveLength(4);
+  expect(screen.queryByText("Request body")).toBeNull();
+  await user.click(await button(/A delivery/));
+  await screen.findByText("Request body");
+  expect(screen.getByText(/Check the provider records before retrying/)).toBeDefined();
+  expect(calls).toHaveLength(5);
 });

@@ -167,4 +167,4 @@ Email Routingの対象ドメインで、catch-allの宛先を**Worker `agentpost
 
 ## ストレージ・キューの更新
 
-Worker更新前に`0009_recovery_indexes.sql`を含む全D1 migrationを適用してください。キュー・bindingの追加は不要です。メールは1起動1件・並行数4、両キューのバッチ待機は最大1秒になります。既存inboxのcoordinatorによる直列化は維持します。[監査結果と運用上の制約](cloudflare-audit.ja.md)を確認し、Cron失敗・滞留時間・両DLQの監視を設定してください。
+Worker更新前に`0011_mail_feed.sql`までの全D1 migrationを適用してください。横断一覧用に受信メールと送信要求の索引を追加するため、大規模なDBでは索引の作成時間を見込んでください。キュー・bindingの追加は不要です。メールは1起動1件・並行数4、両キューのバッチ待機は最大1秒になります。既存inboxのcoordinatorによる直列化は維持します。[監査結果と運用上の制約](cloudflare-audit.ja.md)を確認し、Cron失敗・滞留時間・両DLQの監視を設定してください。

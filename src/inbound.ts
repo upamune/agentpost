@@ -195,10 +195,33 @@ async function rawRecoveryPage(env: Env) {
   });
 }
 
+// Only skip a validated original when every required index already exists and
+// there is no outstanding attention record. Older originals predate forwarding.
+async function originalsToRepair(env: Env, objects: R2Object[]) {
+  const candidates = objects.flatMap(({ key, customMetadata: meta }) => {
+    if (!meta || !rawIdentityMatches(key, meta) || !validRawEnvelope(meta)) return [];
+    return [{ key, forward: meta.forward_version === "1" }];
+  });
+  if (!candidates.length) return objects;
+  const rows = await env.DB.prepare(`
+    SELECT m.raw_key FROM json_each(?) AS original
+    CROSS JOIN messages m ON m.raw_key = json_extract(original.value, '$.key')
+    CROSS JOIN inboxes i ON i.id = m.inbox_id
+    LEFT JOIN forwarding_deliveries f ON f.message_id = m.id AND f.inbox_id = i.id
+    LEFT JOIN raw_recovery_failures e ON e.raw_key = m.raw_key
+    WHERE m.raw_key = 'raw/' || i.id || '/' || m.id || '.eml'
+      AND (json_extract(original.value, '$.forward') = 0 OR f.message_id IS NOT NULL)
+      AND e.raw_key IS NULL`)
+    .bind(JSON.stringify(candidates))
+    .all<{ raw_key: string }>();
+  const complete = new Set(rows.results.map((row) => row.raw_key));
+  return objects.filter((object) => !complete.has(object.key));
+}
+
 export async function repairRawIndex(env: Env): Promise<void> {
   const page = await rawRecoveryPage(env);
   let failures = 0;
-  for (const object of page.objects) {
+  for (const object of await originalsToRepair(env, page.objects)) {
     try {
       await indexRaw(env, object.key, object.customMetadata);
       await env.DB.prepare("DELETE FROM raw_recovery_failures WHERE raw_key = ?")

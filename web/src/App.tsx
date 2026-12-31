@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useMediaQuery, useTimeout } from "@mantine/hooks";
@@ -65,7 +65,7 @@ function Account(props: Props) {
 function Workspace({ sample, session, connect }: Props) {
   const { folder = "Inbox", address, message } = useSearch({ from: "/" });
   const navigate = useNavigate({ from: "/" });
-  const store = useMailbox(sample, session, folder, message);
+  const store = useMailbox(sample, session, folder, message, address);
   const [preferences, setPreferences] = useState({ compact: false, size: 25 });
   const [panel, show] = useState<Panel>();
   const [draft, edit] = useState<Draft>();
@@ -91,11 +91,16 @@ function Workspace({ sample, session, connect }: Props) {
   const box = store.boxes.find((entry) => entry.id === address);
   const items = folder === "Drafts" ? store.drafts : store.mail;
   const current = message ? store.mail.find((item) => item.id === message) : undefined;
-  const byId = new Map(items.map((item) => [item.id, item]));
-  const filtered =
-    current && order.includes(current.id)
-      ? order.flatMap((id) => byId.get(id) ?? [])
-      : filterMail(items, folder, address, unread, query);
+  const filtered = useMemo(() => {
+    if (!current || !order.includes(current.id))
+      return filterMail(items, folder, address, unread, query);
+    const byId = new Map(items.map((item) => [item.id, item]));
+    return order.flatMap((id) => byId.get(id) ?? []);
+  }, [items, current, order, folder, address, unread, query]);
+  const unreadCount = useMemo(
+    () => filtered.reduce((count, item) => count + Number(!item.read), 0),
+    [filtered],
+  );
   const currentIndex = current ? filtered.findIndex((item) => item.id === current.id) : -1;
   const { size, compact } = preferences;
   const first =
@@ -261,7 +266,7 @@ function Workspace({ sample, session, connect }: Props) {
     if (store.api) {
       const result = await store.addresses.refetch();
       if (result.isError) return;
-      if (store.boxes.length && (await store.source.refetch()).isError) return;
+      if ((await store.source.refetch()).isError) return;
     }
     notify("Mail refreshed");
   }
@@ -385,7 +390,7 @@ function Workspace({ sample, session, connect }: Props) {
           unread={unread}
           start={current ? Math.max(0, currentIndex) : first}
           total={filtered.length}
-          unreadCount={filtered.filter((item) => !item.read).length}
+          unreadCount={unreadCount}
           step={step}
           back={back}
           change={change}

@@ -11,6 +11,8 @@ const api = mailApi({ token: "test", inbox: box.id });
 function received(id: string) {
   return {
     id,
+    inbox_id: box.id,
+    address: box.address,
     created_at: 200,
     envelope_from: "sender@example.test",
     subject: null,
@@ -23,7 +25,7 @@ describe("Worker API", () => {
       expect(options.headers).toMatchObject({ Authorization: "Bearer test" });
       expect(options.redirect).toBe("error");
       if (url === "/v1/inboxes/inbox-a") return Response.json({ ...box, active: 1 });
-      if (url.endsWith("/messages?limit=25"))
+      if (url.endsWith("/mail/inbox?limit=25&inbox_id=inbox-a"))
         return Response.json({ items: [received("123")], next_cursor: null });
       if (url.endsWith("/messages/123"))
         return Response.json({
@@ -42,7 +44,7 @@ describe("Worker API", () => {
     });
     vi.stubGlobal("fetch", fetcher);
     expect((await api.addresses()).items[0].id).toBe(box.id);
-    const { mail } = await api.list([box], false, {});
+    const { mail } = await api.list(false);
     const reply = draftFor(box, { ...mail[0], ...(await api.detail(mail[0])) });
     expect(reply.to).toBe("reply@example.test");
     await expect(api.send({ ...reply, text: "Thank you" }, "one-request")).rejects.toMatchObject({
@@ -50,24 +52,43 @@ describe("Worker API", () => {
     });
     expect(fetcher).toHaveBeenCalledTimes(4);
   });
-  it("skips exhausted inboxes and preserves independent cursors", async () => {
+  it("uses one cursor across inboxes and only downloads sent bodies on demand", async () => {
     const fetcher = vi.fn(async (url: string) => {
-      const older = url.includes("cursor=42%3Aabc");
-      const a = url.includes("/inbox-a/");
-      expect(older && !a).toBe(false);
-      return Response.json({
-        items: [received(older ? "old" : a ? "a" : "b")],
-        next_cursor: a && !older ? "42:abc" : null,
-      });
+      if (url === "/v1/mail/inbox?limit=25")
+        return Response.json({
+          items: [
+            received("new"),
+            { ...received("b"), inbox_id: "other", address: "b@example.test" },
+          ],
+          next_cursor: "42:abc",
+        });
+      if (url === "/v1/mail/inbox?limit=25&cursor=42%3Aabc")
+        return Response.json({ items: [received("old")], next_cursor: null });
+      const send = {
+        ...received("sent"),
+        status: "accepted",
+        idempotency_key: "k",
+        to: ["to@example.test"],
+        subject: "subject",
+      };
+      if (url === "/v1/mail/outbox?limit=25&inbox_id=inbox-a")
+        return Response.json({ items: [send], next_cursor: null });
+      expect(url).toBe("/v1/inboxes/inbox-a/outbox/sent");
+      return Response.json({ ...send, payload: { ...send, text: "Body" } });
     });
     vi.stubGlobal("fetch", fetcher);
-    const boxes = [box, { ...box, id: "inbox-b" }];
-    const { next } = await api.list(boxes, false, {});
-    expect(next).toEqual({ "inbox-a": "42:abc", "inbox-b": null });
-    const last = await api.list(boxes, false, next!);
+    const live = mailApi({ token: "test", inbox: "" });
+    const first = await live.list(false);
+    expect(first.mail.map((item) => item.box.id)).toEqual(["inbox-a", "other"]);
+    expect(first.next).toBe("42:abc");
+    const last = await live.list(false, undefined, first.next);
     expect(last.next).toBeUndefined();
     expect(last.mail[0].id).toBe("old");
+    const sent = (await live.list(true, box.id)).mail[0];
+    expect(sent.text).toBeUndefined();
     expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(await live.detail(sent)).toMatchObject({ text: "Body", status: "accepted" });
+    expect(fetcher).toHaveBeenCalledTimes(4);
   });
   it("preserves unknown outcomes and a caller-assigned key", async () => {
     const fetcher = vi.fn(async (url: string, options: RequestInit) => {

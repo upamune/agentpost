@@ -4,12 +4,14 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { readStoredObject } from "../src/mail-storage";
 import { publishJobs } from "../src/queue-jobs";
 import { maintain } from "../src/maintenance";
-import { parseMessage } from "../src/inbound";
+import { parseMessage, repairRawIndex } from "../src/inbound";
 import { sha256 } from "../src/common";
 import { cloudflareSend } from "../src/outbound";
 import { prepareAttachments, uploadAttachment } from "../src/attachments";
 import { recoverForwarding } from "../src/forwarding";
 import { pollEvents } from "../src/events";
+import { mailFeed } from "../src/mail-feed";
+import app from "../src/api";
 import type { Principal } from "../src/auth";
 import type { Env, Job } from "../src/types";
 
@@ -29,7 +31,7 @@ async function inbox() {
   return id;
 }
 
-function observedEventReads(rowsRead: number[]) {
+function observedReads(rowsRead: number[], prefix: string) {
   return new Proxy(bindings.DB, {
     get(target, key) {
       if (key !== "prepare") {
@@ -38,7 +40,7 @@ function observedEventReads(rowsRead: number[]) {
       }
       return (sql: string) => {
         const statement = target.prepare(sql);
-        if (!sql.startsWith("SELECT seq, id, name, data, created_at FROM events")) return statement;
+        if (!sql.trimStart().startsWith(prefix)) return statement;
         return new Proxy(statement, {
           get(prepared, member) {
             if (member !== "bind") return Reflect.get(prepared, member);
@@ -59,6 +61,117 @@ function observedEventReads(rowsRead: number[]) {
     },
   });
 }
+
+test("a deep message cursor seeks directly into the inbox index even with tied dates", async () => {
+  const box = await inbox();
+  await bindings.DB.prepare(`WITH RECURSIVE nums(n) AS (
+    SELECT 1 UNION ALL SELECT n+1 FROM nums WHERE n<10000
+  ) INSERT INTO messages(id,inbox_id,raw_key,envelope_from,envelope_to,created_at)
+    SELECT printf('%064x',n), ?, printf('raw/%d',n), 'a@example.net','b@example.com',n/50 FROM nums`)
+    .bind(box)
+    .run();
+  const reads: number[] = [];
+  const id = (n: number) => n.toString(16).padStart(64, "0");
+  const response = await app.request(
+    `/v1/inboxes/${box}/messages?limit=25&cursor=10:${id(501)}`,
+    { headers: { Authorization: "Bearer " + bindings.AGENTPOST_ADMIN_TOKEN } },
+    { ...bindings, DB: observedReads(reads, "SELECT id, envelope_from") },
+  );
+  expect(await response.json()).toMatchObject({
+    items: Array.from({ length: 25 }, (_, i) => ({ id: id(500 - i) })),
+    next_cursor: "9:" + id(476),
+  });
+  expect(reads).toHaveLength(1);
+  expect(reads[0]).toBeLessThanOrEqual(30);
+  await bindings.DB.prepare("UPDATE inboxes SET owner_id = 'owner' WHERE id = ?").bind(box).run();
+  const admin: Principal = { admin: true, credential: "token", tokenHash: "admin", inboxId: null };
+  const owner: Principal = {
+    admin: false,
+    credential: "oauth",
+    tokenHash: "agent",
+    ownerId: "owner",
+    inboxId: null,
+  };
+  for (const user of [admin, owner, { ...admin, admin: false, inboxId: box }]) {
+    const feedReads: number[] = [];
+    const page = await mailFeed(
+      { ...bindings, DB: observedReads(feedReads, "SELECT m.id") },
+      user,
+      "messages",
+      { limit: 25, time: 10, id: id(501) },
+    );
+    expect(page.items.map((item) => item.id)).toEqual(
+      Array.from({ length: 25 }, (_, i) => id(500 - i)),
+    );
+    expect(page.next_cursor).toBe("9:" + id(476));
+    expect(feedReads).toHaveLength(1);
+    expect(feedReads[0]).toBeLessThanOrEqual(110);
+  }
+});
+
+test("raw repair skips a complete page in three statements but repairs partial state", async () => {
+  const box = await inbox();
+  const ids = Array.from({ length: 100 }, (_, n) => n.toString(16).padStart(64, "0"));
+  const key = (id: string) => `raw/${box}/${id}.eml`;
+  for (const id of ids) {
+    const customMetadata: Record<string, string> = {
+      id,
+      inbox_id: box,
+      created_at: "1",
+      envelope_to: "a@example.com",
+    };
+    if (id !== ids[0])
+      Object.assign(customMetadata, { forward_version: "1", forward_status: "skipped" });
+    await bindings.MAIL.put(key(id), "demo", { customMetadata });
+  }
+  await repairRawIndex(bindings);
+  const prepare = vi.fn((sql: string) => bindings.DB.prepare(sql));
+  const DB = new Proxy(bindings.DB, {
+    get: (target, key) => (key === "prepare" ? prepare : Reflect.get(target, key)),
+  });
+  await repairRawIndex({ ...bindings, DB });
+  expect(prepare).toHaveBeenCalledTimes(3);
+  prepare.mockClear();
+  prepare
+    .mockImplementationOnce((sql) => bindings.DB.prepare(sql))
+    .mockImplementationOnce(() => {
+      throw new Error("Page lookup failed");
+    });
+  await expect(repairRawIndex({ ...bindings, DB })).rejects.toThrow("Page lookup failed");
+  expect(prepare).toHaveBeenCalledTimes(2);
+  expect(prepare.mock.calls.some(([sql]) => sql.includes("INSERT INTO maintenance"))).toBe(false);
+  await bindings.DB.batch([
+    bindings.DB.prepare("DELETE FROM forwarding_deliveries WHERE message_id IN (?,?)").bind(
+      ids[1],
+      ids[2],
+    ),
+    bindings.DB.prepare("DELETE FROM messages WHERE id=?").bind(ids[1]),
+    bindings.DB.prepare("INSERT INTO raw_recovery_failures VALUES (?,'index_write_failed',1)").bind(
+      key(ids[3]),
+    ),
+    bindings.DB.prepare(
+      "UPDATE forwarding_deliveries SET status = 'unknown' WHERE message_id = ?",
+    ).bind(ids[3]),
+  ]);
+  await repairRawIndex(bindings);
+  expect(await bindings.DB.prepare("SELECT count(*) AS n FROM messages").first("n")).toBe(100);
+  expect(
+    await bindings.DB.prepare("SELECT count(*) AS n FROM forwarding_deliveries").first("n"),
+  ).toBe(99);
+  expect(
+    await bindings.DB.prepare("SELECT status FROM forwarding_deliveries WHERE message_id=?")
+      .bind(ids[3])
+      .first("status"),
+  ).toBe("unknown");
+  expect(await bindings.DB.prepare("SELECT * FROM raw_recovery_failures").first()).toBeNull();
+  await bindings.MAIL.put(key(ids[4]), "invalid", {
+    customMetadata: { id: ids[4], inbox_id: box },
+  });
+  await expect(repairRawIndex(bindings)).rejects.toThrow("unresolved objects");
+  expect(
+    await bindings.DB.prepare("SELECT error_code FROM raw_recovery_failures").first("error_code"),
+  ).toBe("invalid_metadata");
+});
 
 test("queue publication chunks compact jobs at the 100-message platform boundary", async () => {
   const batches: MessageSendRequest<Job>[][] = [];
@@ -241,10 +354,14 @@ test("recovery and webhook publication queries use indexes instead of scanning d
   );
   await bindings.DB.prepare("PRAGMA optimize").run();
   const reads: number[] = [];
-  const page = await pollEvents({ ...bindings, DB: observedEventReads(reads) }, principal, {
-    ...eventQuery,
-    cursor: checkpoint.cursor,
-  });
+  const page = await pollEvents(
+    { ...bindings, DB: observedReads(reads, "SELECT seq, id, name, data, created_at FROM events") },
+    principal,
+    {
+      ...eventQuery,
+      cursor: checkpoint.cursor,
+    },
+  );
   expect(page.events).toHaveLength(10);
   expect(reads).toHaveLength(1);
   expect(reads[0]).toBeLessThanOrEqual(50);
