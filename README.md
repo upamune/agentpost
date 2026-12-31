@@ -47,9 +47,9 @@ agentpost inbox disable INBOX_ID
 
 These examples use an admin token on a [configured instance](INSTALL.md). Replace the IDs with real values and supply a local `document.pdf` for the attachment. See [sending and safe retries](#send-a-message) for outbox states and idempotency keys.
 
-**Delegating to an agent?** Automatically created inboxes start with admin-only access and [forwarding](docs/forwarding.md) off. With token authentication enabled, an admin can run `agentpost inbox rotate-token INBOX_ID` and give the agent only the resulting inbox token. [Create an inbox in advance](#create-your-first-inbox) to send before receiving mail. For [OAuth ownership](docs/authentication.md), have the agent create its own inbox before signup.
+**Delegating to an agent?** Only admins can initially access an automatically created inbox. With token authentication enabled, an admin can run `agentpost inbox rotate-token INBOX_ID` and give the agent only the resulting inbox token. [Create an inbox in advance](#create-your-first-inbox) to send before receiving mail. For [OAuth ownership](docs/authentication.md), have the agent create its own inbox before signup.
 
-Forwarding is limited to verified, operator-allowed destinations. Agentpost **does not remove email trackers**. Mail is stored in your own Cloudflare account. Your domain and message content may still link accounts; aliases do not guarantee anonymity. Disabling rejects new inbound mail and blocks new sends; it retains stored messages and reserves the address.
+Set a [global forwarding destination](docs/forwarding.md) to forward mail from newly created inboxes, including the first message. Destinations must be verified and allowed by the operator. Agentpost **does not remove email trackers**. Mail is stored in your own Cloudflare account. Your domain and message content may still link accounts; aliases do not guarantee anonymity. Disabling rejects new inbound mail and blocks new sends; it retains stored messages and reserves the address.
 
 [Explore the interactive example](https://upamune.github.io/agentpost/#workflow) · [Security checks](docs/security-checks.md)
 
