@@ -31,6 +31,29 @@ blender -b assets/brand/mascot/soar.blend --python-expr "import bpy; bpy.ops.ren
 
 `soar.webp` の更新後は `mise run site:build` でWebサイトを再ビルドします。マスコットの素材のうち、サイトに配信するのは `soar.webp` だけです。
 
+## ドット絵
+
+| 翼をたたんだ姿                                                                                                                                                                                   | 片翼を上げてあいさつする姿                                                                                                                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| <picture><source media="(prefers-reduced-motion: reduce)" srcset="mascot/pixel/perch@8x.png"><img src="mascot/pixel/perch-idle.webp" width="128" alt="翼をたたんだ青い鳥の郵便屋さん"></picture> | <picture><source media="(prefers-reduced-motion: reduce)" srcset="mascot/pixel/soar@8x.png"><img src="mascot/pixel/soar-idle.webp" width="128" alt="片翼を上げてあいさつする青い鳥の郵便屋さん"></picture> |
+| [64 × 64](mascot/pixel/perch.png) · [512 × 512](mascot/pixel/perch@8x.png)                                                                                                                       | [64 × 64](mascot/pixel/soar.png) · [512 × 512](mascot/pixel/soar@8x.png)                                                                                                                                   |
+
+どちらも背景透過のPNGです。64 × 64の同じマス目に同じ配色で描いているので、ポーズを切り替えても鳥の位置はずれません。Webで拡大するときは、原寸の画像に `image-rendering: pixelated` を指定し、64ピクセルの整数倍で表示するとドットがくっきり見えます。
+
+[翼をたたんだ姿](mascot/pixel/perch-idle.webp)と[片翼を上げた姿](mascot/pixel/soar-idle.webp)のアニメーションは、背景透過のWebP（256 × 256）です。6.4秒で一周し、呼吸に合わせて体が上下する間にマフラーが風になびきます。ドキュメントでは、端末の設定で動きを減らしている場合に静止画を表示します。
+
+### 飛んでいる姿
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="mascot/pixel/airmail.png">
+  <img src="mascot/pixel/airmail.webp" width="576" alt="青い鳥の郵便屋さんが、赤い縞の灯台がある海辺の町を羽ばたき、ときどき翼を広げて滑空します。">
+</picture>
+
+[受信メールの転送ガイド](../../docs/forwarding.ja.md)では、鳥だけの背景透過版を使っています。海辺の風景を背景にした版も、同じ4.8秒の周期で繰り返します。
+
+- 背景透過版 — [アニメーションWebP、384 × 320](mascot/pixel/fly.webp) · [PNG、96 × 80](mascot/pixel/fly.png) · [PNG、384 × 320](mascot/pixel/fly@4x.png)
+- 海辺の町 — [アニメーションWebP、576 × 324](mascot/pixel/airmail.webp) · [PNG、576 × 324](mascot/pixel/airmail.png)
+
 ## SVG・PNG
 
 SVGは画像の埋め込みを含まないベクターパスです。文字もアウトライン化しているため、表示側のフォントには依存しません。拡大・縮小や色の編集にはSVGを使ってください。

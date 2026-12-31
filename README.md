@@ -16,6 +16,7 @@
 <p align="center">
   <a href="README.md">English</a> ·
   <a href="README.ja.md">日本語</a> ·
+  <a href="docs/README.md">Guides</a> ·
   <a href="https://upamune.github.io/agentpost/">Website</a>
 </p>
 
@@ -329,3 +330,13 @@ Report bugs and proposals in [Issues](https://github.com/upamune/agentpost/issue
 ## License
 
 [MIT](LICENSE). Bundled third-party skills retain their original copyright and license notices in their own directories.
+
+<p align="center">
+  <a href="docs/README.md">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="assets/brand/mascot/pixel/perch.png">
+      <img src="assets/brand/mascot/pixel/perch-idle.webp" width="64" height="64" alt="">
+    </picture><br>
+    Browse all guides
+  </a>
+</p>

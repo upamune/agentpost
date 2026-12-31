@@ -1,6 +1,6 @@
 # Cloudflareへの導入
 
-[English](deploy.md) | [日本語](deploy.ja.md)
+[English](deploy.md) | [日本語](deploy.ja.md) | <a href="README.ja.md"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/brand/mascot/pixel/perch.png"><img align="right" src="../assets/brand/mascot/pixel/perch-idle.webp" width="64" height="64" alt=""></picture>ガイド</a>
 
 Cloudflare DNSで管理する独自ドメインを使う。ローカル検証と本番稼働は別で、最後の実送受信が通るまでは運用開始しない。
 

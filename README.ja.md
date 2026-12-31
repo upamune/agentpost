@@ -16,6 +16,7 @@
 <p align="center">
   <a href="README.md">English</a> ·
   <a href="README.ja.md">日本語</a> ·
+  <a href="docs/README.ja.md">ガイド</a> ·
   <a href="https://upamune.github.io/agentpost/ja/">Webサイト</a>
 </p>
 
@@ -372,3 +373,13 @@ CIではmainへのpushとPRごとに、整形、静的解析、型検査、テ�
 
 [MIT](LICENSE)。
 同梱スキルの著作権・ライセンス表記は各スキルのディレクトリに保持しています。
+
+<p align="center">
+  <a href="docs/README.ja.md">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="assets/brand/mascot/pixel/perch.png">
+      <img src="assets/brand/mascot/pixel/perch-idle.webp" width="64" height="64" alt="">
+    </picture><br>
+    ガイド一覧へ
+  </a>
+</p>

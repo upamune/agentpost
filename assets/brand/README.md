@@ -31,6 +31,29 @@ blender -b assets/brand/mascot/soar.blend --python-expr "import bpy; bpy.ops.ren
 
 Run `mise run site:build` after updating `soar.webp`. It is the only mascot file included in the website build.
 
+## Pixel art
+
+| Wings folded                                                                                                                                                                                           | One wing raised                                                                                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| <picture><source media="(prefers-reduced-motion: reduce)" srcset="mascot/pixel/perch@8x.png"><img src="mascot/pixel/perch-idle.webp" width="128" alt="Blue mail bird with its wings folded"></picture> | <picture><source media="(prefers-reduced-motion: reduce)" srcset="mascot/pixel/soar@8x.png"><img src="mascot/pixel/soar-idle.webp" width="128" alt="Blue mail bird waving"></picture> |
+| [64 × 64](mascot/pixel/perch.png) · [512 × 512](mascot/pixel/perch@8x.png)                                                                                                                             | [64 × 64](mascot/pixel/soar.png) · [512 × 512](mascot/pixel/soar@8x.png)                                                                                                              |
+
+Both transparent PNGs share a palette and the same 64 × 64 grid. You can switch poses without moving the bird. For a crisp result on the web, display the smaller files at integer multiples of 64 pixels with `image-rendering: pixelated`.
+
+The [folded-wing](mascot/pixel/perch-idle.webp) and [raised-wing](mascot/pixel/soar-idle.webp) animations are transparent 256 × 256 WebP files. Each 6.4-second loop shows the bird breathing and its scarf fluttering. The guides use a still PNG when the reader prefers reduced motion.
+
+### In flight
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="mascot/pixel/airmail.png">
+  <img src="mascot/pixel/airmail.webp" width="576" alt="The blue bird flaps its wings and glides over a seaside village with a striped lighthouse.">
+</picture>
+
+The [forwarding guide](../../docs/forwarding.md) uses the bird with a transparent background. Both flight animations loop every 4.8 seconds.
+
+- Bird only — [Animated WebP, 384 × 320](mascot/pixel/fly.webp) · [PNG, 96 × 80](mascot/pixel/fly.png) · [PNG, 384 × 320](mascot/pixel/fly@4x.png)
+- Seaside scene — [Animated WebP, 576 × 324](mascot/pixel/airmail.webp) · [PNG, 576 × 324](mascot/pixel/airmail.png)
+
 ## SVG and PNG
 
 SVGs contain outlined vector paths, without embedded images or font dependencies. Use them when scaling or recoloring. `logo-dark.svg` uses a blue bird and white lettering. Black and white variants have transparent face/wing cutouts; the color variants keep those areas white. Wordmark-only SVGs are also included.

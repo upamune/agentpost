@@ -1,6 +1,6 @@
 # Incoming email forwarding
 
-[English](forwarding.md) | [日本語](forwarding.ja.md)
+[English](forwarding.md) | [日本語](forwarding.ja.md) | <a href="README.md"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/brand/mascot/pixel/fly.png"><img align="right" src="../assets/brand/mascot/pixel/fly.webp" width="96" height="80" alt=""></picture>Guides</a>
 
 Keep each site's mail in its Agentpost inbox and optionally forward a copy to your usual mailbox. A global default applies to inboxes that inherit it; each inbox can instead select another destination or turn forwarding off. New installations have forwarding off.
 

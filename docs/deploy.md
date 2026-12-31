@@ -1,6 +1,6 @@
 # Deploy to Cloudflare
 
-[English](deploy.md) | [日本語](deploy.ja.md)
+[English](deploy.md) | [日本語](deploy.ja.md) | <a href="README.md"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/brand/mascot/pixel/perch.png"><img align="right" src="../assets/brand/mascot/pixel/perch-idle.webp" width="64" height="64" alt=""></picture>Guides</a>
 
 Each operator deploys agentpost to their own Cloudflare account and domain managed by Cloudflare DNS. Local verification and production operation are separate milestones. Complete real send/receive checks before starting operation.
 
